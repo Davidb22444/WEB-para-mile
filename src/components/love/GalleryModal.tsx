@@ -5,8 +5,12 @@ import { useState, useEffect, useCallback } from 'react';
 const GALLERY_IMAGES = [
   { src: '/gallery/roses.png', caption: 'Rosas para ti' },
   { src: '/gallery/sunset.png', caption: 'Atardeceres juntos' },
-  { src: '/gallery/garden.png', caption: 'Nuestro jardín secreto' },
-  { src: '/gallery/dinner.png', caption: 'Cenas románticas' },
+  { src: '/gallery/garden.png', caption: 'Nuestro jard\u00edn secreto' },
+  { src: '/gallery/dinner.png', caption: 'Cenas rom\u00e1nticas' },
+  { src: '/gallery/stars.png', caption: 'Bajo las estrellas' },
+  { src: '/gallery/hearts.png', caption: 'Momentos \u00edntimos' },
+  { src: '/gallery/lake.png', caption: 'Nuestro lago del coraz\u00f3n' },
+  { src: '/gallery/cafe.png', caption: 'Noches en Par\u00eds' },
 ];
 
 export function GalleryModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -63,7 +67,7 @@ export function GalleryModal({ open, onClose }: { open: boolean; onClose: () => 
               key={idx}
               className="absolute inset-0 w-full h-full object-cover"
               style={{
-                animation: direction >= 0 ? 'imgFadeIn 0.6s ease' : 'imgFadeInLeft 0.6s ease',
+                animation: 'imgCrossfade 0.8s ease',
               }} />
             {/* Bottom gradient overlay */}
             <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-black/80 to-transparent" />
@@ -114,8 +118,7 @@ export function GalleryModal({ open, onClose }: { open: boolean; onClose: () => 
       <style>{`
         @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes gallerySlideIn { from { opacity: 0; transform: scale(0.92) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
-        @keyframes imgFadeIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
-        @keyframes imgFadeInLeft { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes imgCrossfade { from { opacity: 0; } to { opacity: 1; } }
         .love-font { font-family: 'Playfair Display', Georgia, serif; }
       `}</style>
     </div>

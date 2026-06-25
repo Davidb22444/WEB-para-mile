@@ -5,6 +5,7 @@ import { GalleryModal } from '@/components/love/GalleryModal';
 import { MessageEditor } from '@/components/love/MessageEditor';
 import { PoemGenerator } from '@/components/love/PoemGenerator';
 import { SettingsPanel, useSettings } from '@/components/love/SettingsPanel';
+import { LoveQuiz } from '@/components/love/LoveQuiz';
 
 /* ═══════════════════════════════════════════
    Types
@@ -346,12 +347,13 @@ function HeartbeatLine() {
 }
 
 /* ═══════════════════════════════════════════
-   Animated Days Counter
+   Animated Days Counter + Anniversary Countdown
    ═══════════════════════════════════════════ */
 function DaysCounter() {
   const [days, setDays] = useState(0);
   const [timeStr, setTimeStr] = useState('');
   const [visible, setVisible] = useState(false);
+  const [nextAnniversary, setNextAnniversary] = useState('');
 
   useEffect(() => {
     const t = setTimeout(() => setVisible(true), 3000);
@@ -371,12 +373,19 @@ function DaysCounter() {
     return () => clearInterval(interval);
   }, [visible]);
 
-  // Live time ticker
+  // Live time ticker + anniversary countdown
   useEffect(() => {
     if (!visible) return;
     const tick = () => {
       const now = new Date();
       setTimeStr(now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+      // Calculate next anniversary
+      const startYear = LOVE_START_DATE.getFullYear();
+      const yearsTogether = now.getFullYear() - startYear;
+      const nextAnnivDate = new Date(startYear + yearsTogether + 1, LOVE_START_DATE.getMonth(), LOVE_START_DATE.getDate());
+      const diffMs = nextAnnivDate.getTime() - now.getTime();
+      const diffDays = Math.ceil(diffMs / 86400000);
+      setNextAnniversary(`${diffDays} d\u00edas para nuestro aniversario #${yearsTogether + 1}`);
     };
     tick();
     const id = setInterval(tick, 1000);
@@ -401,27 +410,41 @@ function DaysCounter() {
       {timeStr && (
         <p className="text-rose-500/20 text-[10px] tracking-[0.15em] tabular-nums mt-0.5 love-font">{timeStr}</p>
       )}
+      {nextAnniversary && (
+        <p className="text-rose-400/15 text-[8px] md:text-[9px] tracking-[0.15em] mt-1 love-font">
+          {nextAnniversary}
+        </p>
+      )}
     </div>
   );
 }
 
 /* ═══════════════════════════════════════════
-   Sound Toggle (Web Audio API heartbeat)
+   Sound Toggle (Heartbeat + Ambient Music)
    ═══════════════════════════════════════════ */
 function SoundToggle() {
-  const [playing, setPlaying] = useState(false);
+  const [mode, setMode] = useState<'off' | 'heartbeat' | 'music'>('off');
   const audioCtxRef = useRef<AudioContext | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const ambientNodesRef = useRef<OscillatorNode[]>([]);
+  const ambientGainsRef = useRef<GainNode[]>([]);
+
+  const stopAll = useCallback(() => {
+    if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
+    ambientNodesRef.current.forEach(n => { try { n.stop(); } catch {} });
+    ambientNodesRef.current = [];
+    ambientGainsRef.current = [];
+    if (audioCtxRef.current) { audioCtxRef.current.close(); audioCtxRef.current = null; }
+  }, []);
 
   const playHeartbeat = useCallback(() => {
-    const ctx = audioCtxRef.current || new AudioContext();
+    stopAll();
+    const ctx = new AudioContext();
     audioCtxRef.current = ctx;
 
     const beat = () => {
       if (ctx.state === 'closed') return;
       const now = ctx.currentTime;
-
-      // First thump (louder)
       const osc1 = ctx.createOscillator();
       const gain1 = ctx.createGain();
       osc1.type = 'sine';
@@ -430,10 +453,7 @@ function SoundToggle() {
       gain1.gain.setValueAtTime(0.25, now);
       gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
       osc1.connect(gain1).connect(ctx.destination);
-      osc1.start(now);
-      osc1.stop(now + 0.25);
-
-      // Second thump (softer, delayed)
+      osc1.start(now); osc1.stop(now + 0.25);
       const osc2 = ctx.createOscillator();
       const gain2 = ctx.createGain();
       osc2.type = 'sine';
@@ -442,34 +462,87 @@ function SoundToggle() {
       gain2.gain.setValueAtTime(0.12, now + 0.2);
       gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
       osc2.connect(gain2).connect(ctx.destination);
-      osc2.start(now + 0.2);
-      osc2.stop(now + 0.4);
+      osc2.start(now + 0.2); osc2.stop(now + 0.4);
     };
 
     beat();
     intervalRef.current = setInterval(beat, 1200);
-  }, []);
+    setMode('heartbeat');
+  }, [stopAll]);
 
-  const stopHeartbeat = useCallback(() => {
-    if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
-    if (audioCtxRef.current) { audioCtxRef.current.close(); audioCtxRef.current = null; }
-  }, []);
+  const playAmbient = useCallback(() => {
+    stopAll();
+    const ctx = new AudioContext();
+    audioCtxRef.current = ctx;
 
-  const toggle = () => {
-    if (playing) { stopHeartbeat(); setPlaying(false); }
-    else { playHeartbeat(); setPlaying(true); }
+    // Create a lush ambient pad: C major 7th chord with slow LFO modulation
+    const freqs = [130.81, 164.81, 196.00, 246.94]; // C3, E3, G3, B3
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(0, ctx.currentTime);
+    masterGain.gain.linearRampToValueAtTime(0.06, ctx.currentTime + 2);
+    masterGain.connect(ctx.destination);
+
+    const lfo = ctx.createOscillator();
+    const lfoGain = ctx.createGain();
+    lfo.type = 'sine';
+    lfo.frequency.setValueAtTime(0.15, ctx.currentTime);
+    lfoGain.gain.setValueAtTime(3, ctx.currentTime);
+    lfo.connect(lfoGain);
+    lfo.start(ctx.currentTime);
+
+    const oscs: OscillatorNode[] = [];
+    const gains: GainNode[] = [];
+    freqs.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      lfoGain.connect(osc.frequency);
+      gain.gain.setValueAtTime(0, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(0.15, ctx.currentTime + 2 + i * 0.5);
+      // Slow volume breathing
+      const breathLfo = ctx.createOscillator();
+      const breathGain = ctx.createGain();
+      breathLfo.type = 'sine';
+      breathLfo.frequency.setValueAtTime(0.05 + i * 0.02, ctx.currentTime);
+      breathGain.gain.setValueAtTime(0.04, ctx.currentTime);
+      breathLfo.connect(breathGain);
+      breathGain.connect(gain.gain);
+      breathLfo.start(ctx.currentTime);
+      osc.connect(gain).connect(masterGain);
+      osc.start(ctx.currentTime);
+      oscs.push(osc);
+      gains.push(gain);
+    });
+
+    ambientNodesRef.current = [lfo, ...oscs];
+    ambientGainsRef.current = gains;
+    setMode('music');
+  }, [stopAll]);
+
+  const cycleMode = () => {
+    if (mode === 'off') playHeartbeat();
+    else if (mode === 'heartbeat') playAmbient();
+    else { stopAll(); setMode('off'); }
   };
 
+  const labels = { off: 'Sin sonido', heartbeat: 'Latido', music: 'M\u00fasica ambiental' };
+  const icons = { off: '\ud83d\udd07', heartbeat: '\ud83d\udc93', music: '\ud83c\udfb5' };
+
   return (
-    <button onClick={toggle} aria-label={playing ? 'Silenciar' : 'Escuchar latido'}
-      className="absolute top-4 right-4 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
+    <button onClick={cycleMode} aria-label={labels[mode]}
+      className="absolute top-4 right-16 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group"
       style={{
-        background: 'rgba(255,23,68,0.08)',
-        border: '1px solid rgba(255,23,68,0.15)',
+        background: mode !== 'off' ? 'rgba(255,23,68,0.12)' : 'rgba(255,23,68,0.06)',
+        border: `1px solid ${mode !== 'off' ? 'rgba(255,23,68,0.25)' : 'rgba(255,23,68,0.12)'}`,
         backdropFilter: 'blur(8px)',
+        boxShadow: mode !== 'off' ? '0 0 15px rgba(255,23,68,0.15)' : 'none',
       }}>
-      <span className="text-base" style={{ animation: playing ? 'heartBeat 1.2s ease-in-out infinite' : 'none' }}>
-        {playing ? '💓' : '🔇'}
+      <span className="text-base transition-transform duration-300" style={{
+        animation: mode === 'heartbeat' ? 'heartBeat 1.2s ease-in-out infinite' : mode === 'music' ? 'musicPulse 2s ease-in-out infinite' : 'none',
+      }}>{icons[mode]}</span>
+      <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/30 text-[7px] tracking-wider uppercase whitespace-nowrap transition-colors love-font pointer-events-none">
+        {labels[mode]}
       </span>
     </button>
   );
@@ -502,6 +575,10 @@ export default function LovePage() {
   const [showQuote, setShowQuote] = useState(false);
   const [showMilena, setShowMilena] = useState(false);
   const { settings, setSettings } = useSettings();
+  const settingsRef = useRef(settings);
+  useEffect(() => { settingsRef.current = settings; }, [settings]);
+  const parallaxRef = useRef({ x: 0, y: 0 });
+  const contentRef = useRef<HTMLDivElement>(null);
 
   // Confetti burst callback
   const triggerConfetti = useCallback((cx: number, cy: number) => {
@@ -651,14 +728,19 @@ export default function LovePage() {
       m.x = e.clientX; m.y = e.clientY;
       m.speed = Math.sqrt((m.x - m.prevX) ** 2 + (m.y - m.prevY) ** 2);
       if (cursorRef.current) cursorRef.current.style.transform = `translate(${m.x - 12}px, ${m.y - 12}px)`;
+      // Parallax
+      const px = (m.x / W() - 0.5) * 12;
+      const py = (m.y / H() - 0.5) * 8;
+      parallaxRef.current = { x: px, y: py };
       ribbonRef.current.push({ x: m.x, y: m.y, age: 0 });
       if (ribbonRef.current.length > 30) ribbonRef.current.shift();
-      const trailCount = Math.min(Math.floor(m.speed / 10 * (settings.trailIntensity / 50)) + 1, 6);
+      const s = settingsRef.current;
+      const trailCount = Math.min(Math.floor(m.speed / 10 * (s.trailIntensity / 50)) + 1, 6);
       for (let i = 0; i < trailCount; i++) {
         const h = createHeart('trail', m.x + (Math.random() - 0.5) * 25, m.y + (Math.random() - 0.5) * 25);
         if ('x' in h) heartsRef.current.push(h);
       }
-      const sparkleCount = Math.min(Math.floor(m.speed / 6 * (settings.trailIntensity / 50)) + 1, 8);
+      const sparkleCount = Math.min(Math.floor(m.speed / 6 * (s.trailIntensity / 50)) + 1, 8);
       for (let i = 0; i < sparkleCount; i++) {
         sparklesRef.current.push(createSparkle(m.x + (Math.random() - 0.5) * 35, m.y + (Math.random() - 0.5) * 35));
       }
@@ -716,6 +798,7 @@ export default function LovePage() {
       const w = W();
       const h = H();
       const m = mouseRef.current;
+      const s = settingsRef.current;
 
       ctx.clearRect(0, 0, w, h);
 
@@ -741,7 +824,7 @@ export default function LovePage() {
       ctx.globalAlpha = 1;
 
       // ── Shooting Stars ──
-      const ssFreq = Math.max(100, Math.floor(400 - settings.shootingStarFreq * 3));
+      const ssFreq = Math.max(100, Math.floor(400 - s.shootingStarFreq * 3));
       if (frame % ssFreq === Math.floor(ssFreq / 2) && Math.random() < 0.6) {
         shootingStarsRef.current.push({
           x: Math.random() * w * 0.8, y: Math.random() * h * 0.3,
@@ -780,7 +863,7 @@ export default function LovePage() {
       });
 
       // ── Aurora Borealis ──
-      const auroraI = settings.auroraIntensity / 100;
+      const auroraI = s.auroraIntensity / 100;
       if (auroraI > 0.05) {
         auroraPhaseRef.current += 0.003;
         const phase = auroraPhaseRef.current;
@@ -844,7 +927,7 @@ export default function LovePage() {
         for (let i = 1; i < ribbon.length; i++) {
           ribbon[i].age++;
           const t = i / ribbon.length;
-          const alpha = t * 0.35 * (settings.trailIntensity / 50);
+          const alpha = t * 0.35 * (s.trailIntensity / 50);
           const width = t * 3 + 0.5;
           ctx.beginPath();
           ctx.moveTo(ribbon[i - 1].x, ribbon[i - 1].y);
@@ -860,7 +943,7 @@ export default function LovePage() {
           for (let i = 1; i < ribbon.length; i++) {
             ctx.lineTo(ribbon[i].x, ribbon[i].y);
           }
-          ctx.strokeStyle = `rgba(255,23,68,${0.08 * (settings.trailIntensity / 50)})`;
+          ctx.strokeStyle = `rgba(255,23,68,${0.08 * (s.trailIntensity / 50)})`;
           ctx.lineWidth = 8;
           ctx.filter = 'blur(4px)';
           ctx.stroke();
@@ -871,7 +954,7 @@ export default function LovePage() {
 
       // ── Mouse Glow ──
       const gi = glowRef.current;
-      if (settings.cursorGlow) {
+      if (s.cursorGlow) {
         const mg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 250);
         mg.addColorStop(0, `rgba(255,23,68,${0.1 + gi * 0.12})`);
         mg.addColorStop(0.4, `rgba(255,64,129,${0.05 + gi * 0.06})`);
@@ -880,7 +963,7 @@ export default function LovePage() {
       }
 
       // ── Spawn ──
-      const densityMult = settings.particleDensity / 50;
+      const densityMult = s.particleDensity / 50;
       const maxFloating = Math.floor(10 + densityMult * 10);
       const maxPetals = Math.floor(6 + densityMult * 8);
       const spawnRate = Math.max(15, Math.floor(50 / densityMult));
@@ -1006,6 +1089,12 @@ export default function LovePage() {
       }
       ctx.restore();
 
+      // ── Parallax DOM update (throttled) ──
+      if (frame % 3 === 0 && contentRef.current) {
+        const p = parallaxRef.current;
+        contentRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0px)`;
+      }
+
       // ── Limits ──
       if (heartsRef.current.length > 250) heartsRef.current = heartsRef.current.slice(-250);
       if (sparklesRef.current.length > 300) sparklesRef.current = sparklesRef.current.slice(-300);
@@ -1091,13 +1180,20 @@ export default function LovePage() {
       {!isTouchDevice && (
         <div ref={cursorRef} className="pointer-events-none fixed z-[200] will-change-transform"
           style={{ left: 0, top: 0, width: 24, height: 24, opacity: 0, transition: 'opacity 0.3s ease',
-            filter: 'drop-shadow(0 0 6px rgba(255,23,68,0.6))' }}>
+            animation: 'cursorShimmer 3s ease-in-out infinite' }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+            <defs>
+              <linearGradient id="cursorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#ff1744" />
+                <stop offset="50%" stopColor="#ff6090" />
+                <stop offset="100%" stopColor="#ff1744" />
+              </linearGradient>
+            </defs>
             <path d="M12 20C12 20 21 12 21 7.5C21 4.18629 18.3137 1.5 15 1.5C13.3431 1.5 11.8746 2.22924 10.8836 3.375C10.8352 3.4302 10.7648 3.4302 10.7164 3.375C9.72536 2.22924 8.25686 1.5 6.5 1.5C3.18629 1.5 0.5 4.18629 0.5 7.5C0.5 12 12 20 12 20Z"
-              fill="#ff1744" fillOpacity="0.85" stroke="#ff80ab" strokeWidth="0.5" />
+              fill="url(#cursorGrad)" fillOpacity="0.9" stroke="#ffb6c1" strokeWidth="0.5" />
           </svg>
           <div className="absolute inset-0 rounded-full animate-ping" style={{
-            background: 'radial-gradient(circle, rgba(255,23,68,0.3) 0%, transparent 70%)',
+            background: 'radial-gradient(circle, rgba(255,23,68,0.25) 0%, transparent 70%)',
             animationDuration: '1.5s',
           }} />
         </div>
@@ -1106,27 +1202,39 @@ export default function LovePage() {
       {/* Sound Toggle */}
       <SoundToggle />
 
-      {/* Settings Button */}
-      <button onClick={() => setSettingsOpen(true)} aria-label="Ajustes"
-        className="absolute top-4 right-16 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
-        style={{
-          background: 'rgba(255,23,68,0.06)',
-          border: '1px solid rgba(255,23,68,0.1)',
-          backdropFilter: 'blur(8px)',
-        }}>
-        <span className="text-sm">&#9881;</span>
-      </button>
+      {/* Top-right control cluster */}
+      <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+        {/* Settings Button */}
+        <button onClick={() => setSettingsOpen(true)} aria-label="Ajustes"
+          className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
+          style={{
+            background: 'rgba(255,23,68,0.06)',
+            border: '1px solid rgba(255,23,68,0.1)',
+            backdropFilter: 'blur(8px)',
+          }}>
+          <span className="text-sm transition-transform duration-500 group-hover:rotate-90">&#9881;</span>
+          <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/30 text-[7px] tracking-wider uppercase whitespace-nowrap transition-colors love-font pointer-events-none">
+            Ajustes
+          </span>
+        </button>
+      </div>
 
-      {/* Download Button */}
-      <button onClick={handleDownload} aria-label="Descargar captura"
-        className="absolute top-4 left-4 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
-        style={{
-          background: 'rgba(255,23,68,0.06)',
-          border: '1px solid rgba(255,23,68,0.1)',
-          backdropFilter: 'blur(8px)',
-        }}>
-        <span className="text-sm">&#128247;</span>
-      </button>
+      {/* Top-left control cluster */}
+      <div className="absolute top-4 left-4 z-20 flex items-center gap-2">
+        {/* Download Button */}
+        <button onClick={handleDownload} aria-label="Descargar captura"
+          className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
+          style={{
+            background: 'rgba(255,23,68,0.06)',
+            border: '1px solid rgba(255,23,68,0.1)',
+            backdropFilter: 'blur(8px)',
+          }}>
+          <span className="text-sm">&#128247;</span>
+          <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/30 text-[7px] tracking-wider uppercase whitespace-nowrap transition-colors love-font pointer-events-none">
+            Captura
+          </span>
+        </button>
+      </div>
 
       {/* Vignette */}
       <div className="pointer-events-none fixed inset-0 z-[2]"
@@ -1139,7 +1247,7 @@ export default function LovePage() {
       }} />
 
       {/* ── Main Content ── */}
-      <div className="relative z-10 flex min-h-screen flex-col items-center justify-center px-4">
+      <div ref={contentRef} className="relative z-10 flex min-h-screen flex-col items-center justify-center px-4 will-change-transform">
         {mounted && (
           <>
             <FloatingHeart delay={0} left="8%" size="text-2xl md:text-3xl" />
@@ -1171,11 +1279,13 @@ export default function LovePage() {
             {/* Top decorative */}
             <div className="flex items-center justify-center gap-3 md:gap-4 mb-4 md:mb-6"
               style={{ animation: 'fadeInDown 1s ease 0.5s both' }}>
-              <span className="text-3xl md:text-4xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite' }}>&#10084;&#65039;</span>
-              <p className="text-rose-300/70 text-xs md:text-sm tracking-[0.35em] uppercase font-light love-font">
+              <div className="h-px w-6 md:w-10 bg-gradient-to-r from-transparent to-rose-400/20" />
+              <span className="text-2xl md:text-3xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite' }}>&#10084;&#65039;</span>
+              <p className="text-rose-300/60 text-[10px] md:text-xs tracking-[0.35em] uppercase font-light love-font">
                 para ti, siempre
               </p>
-              <span className="text-3xl md:text-4xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite 0.3s' }}>&#10084;&#65039;</span>
+              <span className="text-2xl md:text-3xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite 0.3s' }}>&#10084;&#65039;</span>
+              <div className="h-px w-6 md:w-10 bg-gradient-to-l from-transparent to-rose-400/20" />
             </div>
 
             {/* I Love */}
@@ -1253,8 +1363,17 @@ export default function LovePage() {
             </div>
             <PoemGenerator />
             <MessageEditor />
+            <LoveQuiz />
+            {/* Ornate divider */}
+            <div className="flex items-center gap-3 mt-2" style={{ animation: 'fadeInUp 0.8s ease 2.3s both' }}>
+              <div className="h-px w-8 md:w-16 bg-gradient-to-r from-transparent to-rose-500/15" />
+              <svg width="20" height="12" viewBox="0 0 20 12" className="opacity-20">
+                <path d="M10 0L12.5 4.5L18 5L14 8.5L15 12L10 10L5 12L6 8.5L2 5L7.5 4.5Z" fill="#ff4081"/>
+              </svg>
+              <div className="h-px w-8 md:w-16 bg-gradient-to-l from-transparent to-rose-500/15" />
+            </div>
             <p className="text-rose-500/20 text-[8px] md:text-[9px] tracking-[0.2em] uppercase">
-              L: carta &middot; G: galer&#237;a &middot; S: ajustes &middot; espacio: corazones &middot; doble clic: fuegos
+              L: carta &middot; G: galer&#237;a &middot; S: ajustes &middot; Q: quiz &middot; espacio: corazones &middot; doble clic: fuegos
             </p>
           </div>
         </div>
@@ -1263,16 +1382,22 @@ export default function LovePage() {
         <div className="absolute bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 text-center"
           style={{ animation: 'fadeInUp 1s ease 2.5s both' }}>
           <div className="flex items-center gap-3 justify-center mb-2">
-            <div className="h-px w-12 bg-gradient-to-r from-transparent to-rose-500/20" />
-            <p className="text-rose-400/30 text-[10px] md:text-xs tracking-[0.2em] uppercase">
+            <div className="h-px w-10 md:w-16 bg-gradient-to-r from-transparent to-rose-500/15" />
+            <svg width="8" height="8" viewBox="0 0 8 8" className="opacity-25">
+              <path d="M4 0L4.7 3.2L8 4L4.7 4.8L4 8L3.3 4.8L0 4L3.3 3.2Z" fill="#ff80ab"/>
+            </svg>
+            <p className="text-rose-400/25 text-[10px] md:text-xs tracking-[0.2em] uppercase love-font">
               mueve el cursor &middot; haz clic &middot; siente el amor
             </p>
-            <div className="h-px w-12 bg-gradient-to-l from-transparent to-rose-500/20" />
+            <svg width="8" height="8" viewBox="0 0 8 8" className="opacity-25">
+              <path d="M4 0L4.7 3.2L8 4L4.7 4.8L4 8L3.3 4.8L0 4L3.3 3.2Z" fill="#ff80ab"/>
+            </svg>
+            <div className="h-px w-10 md:w-16 bg-gradient-to-l from-transparent to-rose-500/15" />
           </div>
-          <div className="flex justify-center gap-2">
-            {['&#9829;', '&#9829;', '&#9829;'].map((h, i) => (
-              <span key={i} className="text-rose-500/20 text-xs" dangerouslySetInnerHTML={{ __html: h }}
-                style={{ animation: `softPulse 2.5s ease-in-out infinite ${i * 0.4}s` }} />
+          <div className="flex justify-center gap-3">
+            {['&#9829;', '&#9829;', '&#9829;', '&#9829;', '&#9829;'].map((h, i) => (
+              <span key={i} className="text-rose-500/15 text-xs" dangerouslySetInnerHTML={{ __html: h }}
+                style={{ animation: `softPulse 2.5s ease-in-out infinite ${i * 0.3}s` }}></span>
             ))}
           </div>
         </div>
@@ -1291,6 +1416,12 @@ export default function LovePage() {
         @keyframes ambientGlow { 0%{opacity:0.6;transform:scale(0.9)}100%{opacity:1;transform:scale(1.1)} }
         @keyframes softPulse { 0%,100%{opacity:0.2;transform:scale(1)}50%{opacity:0.5;transform:scale(1.15)} }
         @keyframes quoteFadeIn { 0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)} }
+        @keyframes musicPulse { 0%,100%{transform:scale(1);opacity:0.9}50%{transform:scale(1.1);opacity:1} }
+        @keyframes cursorShimmer {
+          0% { filter: drop-shadow(0 0 6px rgba(255,23,68,0.6)) hue-rotate(0deg); }
+          50% { filter: drop-shadow(0 0 12px rgba(255,100,150,0.8)) hue-rotate(15deg); }
+          100% { filter: drop-shadow(0 0 6px rgba(255,23,68,0.6)) hue-rotate(0deg); }
+        }
         @keyframes floatUpCSS {
           0%{transform:translateY(0) translateX(0) rotate(0deg) scale(0.5);opacity:0}
           5%{opacity:0.5}50%{transform:translateY(-50vh) translateX(25px) rotate(180deg) scale(0.85);opacity:0.35}

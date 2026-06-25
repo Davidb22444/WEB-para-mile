@@ -277,6 +277,79 @@ A comprehensive, production-quality love-themed interactive webpage for Milena w
 ## Unresolved Issues / Next Phase Recommendations
 - Consider WebGL/Three.js for 3D heart particles
 - Add parallax scrolling with multiple sections
+
+---
+Task ID: 6
+Agent: webDevReview Cron Agent (Round 6)
+Task: Bug fixes, major feature expansion, styling improvements, QA
+
+Work Log:
+- **QA Phase**: Opened page with agent-browser, verified all features, tested modals, gallery, settings, keyboard shortcuts, mobile viewport. Zero console errors pre-changes.
+- **Critical Bug Fix**:
+  1. **Settings closure bug** - `settings` state was captured in the animation loop's closure via `useEffect`, so changes to particle density, trail intensity, shooting star frequency, aurora intensity, and cursor glow didn't take effect until the entire useEffect re-ran. Fixed by adding `settingsRef = useRef(settings)` that syncs via a separate `useEffect([settings])`, and reading `settingsRef.current` inside both `handleMouseMove` and `animate` functions.
+  2. **Variable scope bug** - `const s = settingsRef.current` was declared inside `handleMouseMove` but referenced in `animate` (sibling functions in same useEffect). This caused a ReferenceError at runtime. Fixed by adding `const s = settingsRef.current` at the top of the `animate` function as well.
+- **New Features Implemented**:
+  1. **Love Quiz Mini-Game** (`src/components/love/LoveQuiz.tsx`) - 5-question romantic compatibility quiz in Spanish with: animated intro screen with decorative hearts, progress bar per question, 4 answer options per question with selection animation, calculating screen with bouncing hearts, result screen with SVG circular score animation (85-99%), 3 different result messages based on score, retry/close buttons
+  2. **Ambient Music Generator** - Enhanced SoundToggle now cycles through 3 modes: Off (🔇) → Heartbeat (💓, existing) → Ambient Music (🎵, new). Ambient mode uses Web Audio API to generate a lush C major 7th pad (C3, E3, G3, B3) with LFO frequency modulation and per-voice volume breathing. Smooth 2-second fade-in on start.
+  3. **Parallax Depth Effect** - Main content div moves subtly based on mouse position (±12px horizontal, ±8px vertical). Uses direct DOM manipulation via `contentRef` in the animation loop (throttled to every 3rd frame) for zero React re-renders.
+  4. **Anniversary Countdown** - DaysCounter now also shows "X días para nuestro aniversario #N" calculated from LOVE_START_DATE, updates every second alongside the live clock.
+  5. **4 New Gallery Images** - AI-generated romantic images: cherry blossom sunset walk, candlelit rose petals, heart-shaped lake aerial view, Parisian cafe at night. Gallery now has 8 total images (up from 4).
+- **Styling Improvements**:
+  1. **Custom cursor shimmer** - SVG gradient fill (red → pink → red) with `cursorShimmer` CSS animation (hue-rotate + glow oscillation), upgraded stroke to `#ffb6c1`
+  2. **Enhanced top buttons** - Settings button rotates gear icon 90° on hover, both settings and download buttons show tooltip labels on hover (using group-hover pattern)
+  3. **Ornate decorative dividers** - Star-shaped SVG divider (8-pointed) between action buttons and keyboard hints, diamond-shaped SVG ornaments flanking bottom hint text
+  4. **Enhanced "para ti, siempre" section** - Reduced heart size, added gradient lines on both sides, slightly smaller/more refined typography
+  5. **Enhanced bottom hint** - Now 5 hearts (up from 3) with tighter 0.3s stagger, diamond SVG ornaments, reduced opacity for subtlety
+  6. **Gallery crossfade transition** - Replaced directional slide animation with simple opacity crossfade for smoother image transitions
+  7. **Sound toggle glow state** - Active sound mode shows enhanced background, border, and box-shadow glow
+  8. **Sound mode tooltip** - Hovering the sound button shows current mode label ("Sin sonido" / "Latido" / "Música ambiental")
+- **Technical Improvements**:
+  1. All 6 settings references in animation loop now use `settingsRef.current` for real-time reactivity
+  2. Parallax uses `contentRef` + direct DOM style manipulation (no React state/re-renders)
+  3. SoundToggle refactored from 2 modes (on/off) to 3 modes (off/heartbeat/music) with proper cleanup
+
+Stage Summary:
+- 2 critical bugs fixed (settings closure, variable scope)
+- 5 major new features added
+- 8 styling improvements
+- 3 technical improvements
+- 1 new component file (LoveQuiz.tsx)
+- 4 new gallery images generated
+- All QA tests pass: lint clean (0 errors), zero console errors, all features verified
+
+---
+## Current Project Status
+A comprehensive, production-quality love-themed interactive webpage for Milena with extensive customization. All features: canvas particle system (hearts, rose petals, sparkles, confetti), twinkling star field, shooting stars, constellation lines, **aurora borealis effect**, **ribbon cursor trail**, mouse-tracking **shimmer cursor** with SVG gradient, click burst, double-click firework ring, love letter modal with wax seal/paper texture, **8-image photo gallery** with carousel + crossfade, LLM-powered poem generator, customizable persistent love message, **love compatibility quiz** (5 questions, animated score), rotating love quotes (10), heartbeat ECG animation, live days+time counter + **anniversary countdown**, **3-mode sound toggle** (off/heartbeat/ambient music), settings panel, screenshot download, character-by-character "Milena" reveal, magnetic hover buttons, **parallax depth effect**, keyboard shortcuts (L/G/S/Q/Space/Escape/DblClick), cinematic vignette + noise overlays, ornate decorative dividers, Playfair Display font, full mobile support.
+
+## Completed Modifications (Round 6)
+- **src/app/page.tsx**: Major update - fixed settings ref closure bug, added `settingsRef` with sync useEffect, added `parallaxRef` + `contentRef` for parallax, added `const s = settingsRef.current` in both `handleMouseMove` and `animate`, enhanced SoundToggle with 3-mode cycling (off/heartbeat/ambient music pad using Web Audio API oscillators), enhanced DaysCounter with anniversary countdown, enhanced cursor with SVG gradient + shimmer animation, added ornate dividers, enhanced buttons with hover labels, enhanced bottom hint with diamond ornaments, added LoveQuiz component
+- **src/components/love/LoveQuiz.tsx**: NEW - 5-question romantic quiz with intro/questions/calculating/result screens, SVG score circle animation, progress bar, glassmorphic styling
+- **src/components/love/GalleryModal.tsx**: Updated to 8 images (added stars, hearts, lake, cafe), crossfade transition instead of slide
+- **public/gallery/**: 4 new AI-generated images (stars.png, hearts.png, lake.png, cafe.png)
+
+## Verification Results
+- **Lint**: Clean (0 errors, 0 warnings)
+- **Dev server**: All 200 responses, HMR working, zero runtime errors after fixes
+- **Agent-browser QA**:
+  - Zero console errors (final state)
+  - 8 buttons visible (sound toggle, settings, download, carta, galería, poem, message, quiz)
+  - "I Love" heading visible
+  - "Milena" character-by-character reveal working (6 characters)
+  - Anniversary countdown text visible ("aniversario")
+  - Quiz button present and clickable, quiz intro/questions/screens all render
+  - Sound toggle cycles: off → heartbeat → ambient music (verified via aria-label)
+  - Gallery opens with 8 dot indicators, crossfade transitions
+  - Custom cursor has shimmer animation (cursorShimmer detected)
+  - All previous features still working
+
+## Unresolved Issues / Next Phase Recommendations
+- Consider WebGL/Three.js for 3D heart particles
+- Add background music with actual audio file (not just Web Audio API oscillators)
+- Add swipe gestures for gallery on mobile
+- Add a "memory timeline" section scrollable below the fold
+- Improve aurora colors with time-of-day awareness
+- Add a fullscreen immersive mode toggle
+- Add a love compatibility mini-game or quiz with LLM-generated questions (expand current quiz)
 - Add background music (actual audio file, not just heartbeat)
 - Improve mobile: swipe gestures for interactions
 - Add a "memory timeline" section scrollable below the fold
