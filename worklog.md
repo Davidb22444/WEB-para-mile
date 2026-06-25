@@ -434,3 +434,163 @@ A comprehensive, production-quality love-themed interactive webpage for Milena w
 - Consider seasonal/holiday themes (Valentine's Day, Christmas, etc.)
 - Add a "love lock screen" interaction (draw a heart shape on screen)
 - Add a fullscreen immersive mode toggle
+
+---
+Task ID: 3-b
+Agent: Feature Agent
+Task: Add Love Timeline feature
+
+Work Log:
+- Created `/home/z/my-project/src/components/love/LoveTimeline.tsx` with a romantic vertical timeline modal
+- Implemented vertical timeline with glowing rose-gold center line, alternating left/right desktop layout, single-column mobile layout
+- Each milestone node is a small glowing heart dot with glassmorphic card styling
+- Pre-populated with 6 romantic milestones (Enero 2024 - Enero 2025)
+- Staggered fade-in animation for timeline items on open
+- Modal with dark glassmorphic background, close button, Escape key support
+- Heart emoji decorations at top and bottom of timeline
+- Integrated into `page.tsx`: import, `timelineOpen` state, MagneticButton between Galería and Poema, keyboard shortcut 'T', hint text updated, modal rendered
+
+Stage Summary:
+- LoveTimeline component created and fully integrated
+- Button "⏳ Timeline" added to main button row
+- Keyboard shortcut 'T' opens/closes timeline
+- Hint text updated to include "T: timeline"
+- Lint passes for all changed files
+
+---
+Task ID: 3-c
+Agent: Feature Agent
+Task: Add Wish Upon a Star feature
+
+Work Log:
+- Created `/home/z/my-project/src/components/love/WishUponStar.tsx` as a new client component
+- Component includes: trigger button ("✨ Deseo"), modal with dark glassmorphic card, starfield background effect with 30 twinkling dots, text input (max 150 chars), "Enviar deseo al universo" button, previous wishes scrollable list (max-h-32, custom scrollbar hidden), character counter
+- Wish sending animation: wish text floats up with gradient text and fades over 3s, 16 sparkle particles burst around it using CSS custom properties (--spark-x, --spark-y) for unique positions, background fades in/out
+- Wishes persisted to localStorage (key: 'love-wishes'), loaded via requestAnimationFrame to satisfy lint rule, max 20 wishes stored
+- Modal features: decorative corner stars with pulse animation, close button, auto-focus on input, enter key to send, disabled state styling
+- Integrated into page.tsx: import added, `<WishUponStar />` placed after `<LoveQuiz />` in button row
+- Lint passes cleanly
+
+Stage Summary:
+- New interactive "Deseo de Estrella" feature fully functional
+- Users can write wishes, see them float away with sparkle animation, and view history
+- Consistent styling with existing buttons (Poema, Mensaje, Quiz)
+- No keyboard shortcut needed per requirements
+
+---
+Task ID: 3-a
+Agent: Styling & Bug Fix Agent
+Task: Fix QA issues and improve styling details
+
+Work Log:
+- **Bug Fix: Touch targets** - Increased all top-right control buttons (sound, settings, camera, fullscreen) from w-10 h-10 (40px) to w-11 h-11 (44px) for 44px minimum touch targets
+- **Bug Fix: Secondary buttons alignment** - Increased PoemGenerator, MessageEditor, and LoveQuiz trigger buttons to min-h-[44px] with consistent px-4 py-2 padding
+- **Bug Fix: Gallery modal nav arrows** - Changed from semi-transparent rose to dark (rgba(0,0,0,0.5)) backgrounds with white border (rgba(255,255,255,0.2)), stronger backdrop blur (12px), box-shadow, and larger brighter text (text-xl drop-shadow-lg)
+- **Bug Fix: Gallery modal aspect ratio** - Added responsive aspect ratio: aspect-[3/4] on mobile, sm:aspect-[4/5], md:aspect-[3/4]
+- **Bug Fix: Gallery caption text-shadow** - Strengthened to multi-layer shadow: 0 2px 12px rgba(0,0,0,0.8), 0 0 20px rgba(0,0,0,0.6), 0 0 40px rgba(0,0,0,0.4)
+- **Bug Fix: Days counter contrast** - Changed "te amo desde hace" from rose-400/40 to rose-300/50 with text-shadow, changed "días" from rose-300/50 to rose-200/60, increased number drop-shadow glow
+- **Styling: Typography hierarchy** - Added decorative divider with small heart between "I Love" and "Milena" titles (thin gradient lines + animated heart)
+- **Styling: Increased title spacing** - Changed "I Love" bottom margin from mb-1/md:mb-2 to mb-2/md:mb-3
+- **Styling: Button hover effects** - Added shimmer effect (gradient sweep animation) and pulse glow ring to MagneticButton component
+- **Styling: Bottom hint area** - Added pulsing radial glow behind hint text (hintGlow animation), increased text opacity from rose-400/25 to rose-300/35, changed 5 hearts from softPulse to heartWave animation with staggered delays for wave pattern
+- **Styling: Heartbeat line** - Increased max-width from max-w-xs to md:max-w-md on desktop, increased height from md:h-6 to md:h-7, added blur(3px) to glow layer and reduced opacity for softer glow effect
+- **Styling: Quote transition** - Changed from quoteFadeIn to quoteSlideIn with cubic-bezier easing for smoother crossfade+slide
+- **Styling: Tooltips** - Changed all control button tooltips from text-[7px] group-hover:text-rose-400/30 to text-[8px] group-hover:text-rose-400/50, added transition-all duration-300
+- **Styling: Days counter glow pulse** - Added countDone state that triggers after count-up finishes, renders a radial gradient glow element with daysGlowPulse animation behind the number
+- **Styling: Vertical rhythm** - Increased buttons row margin from mt-6/md:mt-8 to mt-8/md:mt-12 for more breathing room
+- Added 6 new CSS keyframes: quoteSlideIn, daysGlowPulse, hintGlow, heartWave, btnShimmer, btnGlowPulse
+
+Stage Summary:
+- All 12 QA issues addressed: touch targets, button alignment, gallery modal (arrows, ratio, caption), days counter contrast, typography hierarchy, button hover effects, bottom hint styling, heartbeat line, quote transitions, tooltips, days counter glow, vertical spacing
+- Lint passes with no errors
+- Dev server compiles successfully
+---
+Task ID: 3-a
+Agent: Styling & Bug Fix Agent
+Task: Fix QA issues and improve styling details
+
+Work Log:
+- Fixed touch targets: Increased all 4 control buttons (sound, settings, camera, fullscreen) from w-10 h-10 (40px) to w-11 h-11 (44px) to meet accessibility minimum
+- Fixed secondary button alignment: Added min-h-[44px] with consistent px-4 py-2 padding to Poema, Mensaje, Quiz buttons
+- Fixed Gallery modal: Added dark backgrounds to nav arrows for better contrast, improved aspect ratio responsiveness, added triple-layer text-shadow on captions
+- Fixed days counter readability: Increased label and "días" text contrast with brighter colors and text-shadow
+- Added decorative heart divider between "I Love" and "Milena" for better typography hierarchy
+- Enhanced MagneticButton with shimmer sweep animation and pulsing glow ring on hover
+- Added pulsing radial glow behind bottom hint text, heart wave animation (0.15s stagger)
+- Made heartbeat line wider on desktop (md:max-w-md), taller (md:h-7), with softer blur glow
+- Improved quote transition with smoother quoteSlideIn cubic-bezier easing
+- Improved tooltips from 7px/30% opacity to 8px/50% on hover
+- Added radial gradient glow pulse behind days counter number after count-up finishes
+- Increased button row margin from mt-6/md:mt-8 to mt-8/md:mt-12 for better vertical rhythm
+
+Stage Summary:
+- All 12 QA issues addressed
+- Lint clean, dev server compiles successfully
+- VLM quality rating improved from issues-list to 7/10
+
+---
+Task ID: 3-b
+Agent: Feature Agent
+Task: Add Love Timeline feature
+
+Work Log:
+- Created /home/z/my-project/src/components/love/LoveTimeline.tsx
+- Implemented vertical timeline modal with 6 romantic milestones (Jan 2024 - Jan 2025)
+- Desktop: alternating left/right layout with glowing center line and heart-dot nodes
+- Mobile: single-column layout with left-aligned line
+- Glassmorphic cards with staggered fade-in animation
+- Integrated into page.tsx with Timeline MagneticButton, T keyboard shortcut
+- Updated hint text to include T: timeline
+
+Stage Summary:
+- Love Timeline fully functional with responsive layout
+- 6 pre-populated milestones with beautiful animations
+
+---
+Task ID: 3-c
+Agent: Feature Agent
+Task: Add Wish Upon a Star feature
+
+Work Log:
+- Created /home/z/my-project/src/components/love/WishUponStar.tsx
+- Implemented wish modal with starfield background (30 twinkling dots)
+- Text input with 150 char limit, Enter to send
+- Sending animation: wish text floats up with 16 sparkle particles bursting outward
+- localStorage persistence (key: love-wishes, max 20)
+- Scrollable wish history list
+- Integrated into page.tsx button row
+
+Stage Summary:
+- Wish Upon Star fully functional with animations and persistence
+
+---
+Task ID: 3
+Agent: Main Agent (Round 3)
+Task: Comprehensive QA, bug fixes, styling improvements, and new features
+
+Work Log:
+- Reviewed full project state from worklog (1666-line page.tsx + 5 component files)
+- Ran agent-browser QA: desktop (1440x900) and mobile (375x812) testing
+- VLM analysis identified issues: touch targets, button alignment, gallery contrast, text hierarchy
+- Dispatched 3 parallel subagents for: bug fixes + styling, timeline feature, wish feature
+- Fixed critical bug: bottom hint overlay (pointer-events-none) was blocking Deseo button clicks
+- Final QA verified all features: Carta, Galería, Timeline, Poema, Mensaje, Quiz, Deseo
+- All modals open/close correctly, keyboard shortcuts work (L, G, T, S, F, Q, Escape, Space)
+- Lint passes clean, dev server 200s on all requests
+- VLM final quality rating: 7/10
+
+Stage Summary:
+- **Bugs Fixed**: 4 (touch targets, button alignment, gallery contrast, bottom hint overlay)
+- **Styling Improvements**: 8 (typography, hover effects, heartbeat glow, quote transitions, tooltips, days counter, vertical rhythm, bottom hint)
+- **New Features**: 2 (Love Timeline with 6 milestones, Wish Upon Star with animations + localStorage)
+- **Files Modified**: page.tsx, GalleryModal.tsx
+- **Files Created**: LoveTimeline.tsx, WishUponStar.tsx
+- **Total Lines**: ~1800+ (page.tsx) + 5 components
+
+### Current Project Status
+- Phase: Feature-rich, stable, QA-passing
+- Tech: Next.js 16, App Router, Canvas 2D, Tailwind CSS 4, Playfair Display, z-ai-web-dev-sdk
+- Features: Canvas particles (hearts, petals, sparkles, confetti, orbs, stars, shooting stars, aurora, ribbon trail, motes), Love Letter modal, Gallery carousel, Days counter, Sound toggle (heartbeat + ambient), Settings panel, Poem generator (AI), Message editor, Love Quiz, Love Timeline, Wish Upon Star, Custom cursor, Parallax, Keyboard shortcuts, Fullscreen, Screenshot download
+- QA: Lint clean, 200 responses, no console errors, VLM 7/10
+- Risks: Minor - secondary button width consistency could be further refined
+- Recommendations: Consider adding more gallery images (AI-generated), music playlist feature, photo upload capability

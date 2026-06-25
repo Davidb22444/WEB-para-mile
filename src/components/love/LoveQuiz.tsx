@@ -57,7 +57,7 @@ export function LoveQuiz() {
     return (
       <>
         <button onClick={() => setOpen(true)}
-          className="mt-1 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-all duration-300 hover:scale-105 text-rose-400/30 hover:text-rose-300/60"
+          className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-full transition-all duration-300 hover:scale-105 text-rose-400/30 hover:text-rose-300/60"
           style={{ border: '1px solid rgba(255,23,68,0.08)' }}>
           <span className="text-xs">&#128141;</span>
           <span className="text-[9px] md:text-[10px] tracking-widest uppercase love-font">

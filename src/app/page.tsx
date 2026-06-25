@@ -6,6 +6,8 @@ import { MessageEditor } from '@/components/love/MessageEditor';
 import { PoemGenerator } from '@/components/love/PoemGenerator';
 import { SettingsPanel, useSettings } from '@/components/love/SettingsPanel';
 import { LoveQuiz } from '@/components/love/LoveQuiz';
+import { WishUponStar } from '@/components/love/WishUponStar';
+import { LoveTimeline } from '@/components/love/LoveTimeline';
 
 /* ═══════════════════════════════════════════
    Types
@@ -361,14 +363,14 @@ function LoveLetterModal({ open, onClose, onOpen }: {
    ═══════════════════════════════════════════ */
 function HeartbeatLine() {
   return (
-    <div className="w-full max-w-xs mx-auto">
-      <svg viewBox="0 0 200 40" className="w-full h-5 md:h-6" preserveAspectRatio="none">
+    <div className="w-full max-w-xs md:max-w-md mx-auto relative">
+      <svg viewBox="0 0 200 40" className="w-full h-5 md:h-7" preserveAspectRatio="none">
         {/* Glow layer */}
         <path d="M0,20 L40,20 L50,20 L55,5 L60,35 L65,10 L70,30 L75,20 L85,20 L90,20 L95,8 L100,32 L105,12 L110,28 L115,20 L125,20 L140,20 L145,20 L150,5 L155,35 L160,10 L165,30 L170,20 L200,20"
-          fill="none" stroke="url(#hbGlow)" strokeWidth="4"
-          strokeLinecap="round" strokeLinejoin="round" opacity="0.4"
+          fill="none" stroke="url(#hbGlow)" strokeWidth="6"
+          strokeLinecap="round" strokeLinejoin="round" opacity="0.3"
           strokeDasharray="300" strokeDashoffset="300"
-          style={{ animation: 'drawHB 2.5s ease-in-out infinite' }} />
+          style={{ animation: 'drawHB 2.5s ease-in-out infinite', filter: 'blur(3px)' }} />
         {/* Main line */}
         <path d="M0,20 L40,20 L50,20 L55,5 L60,35 L65,10 L70,30 L75,20 L85,20 L90,20 L95,8 L100,32 L105,12 L110,28 L115,20 L125,20 L140,20 L145,20 L150,5 L155,35 L160,10 L165,30 L170,20 L200,20"
           fill="none" stroke="url(#hbGrad)" strokeWidth="1.5"
@@ -403,6 +405,7 @@ function DaysCounter() {
   const [timeStr, setTimeStr] = useState('');
   const [visible, setVisible] = useState(false);
   const [nextAnniversary, setNextAnniversary] = useState('');
+  const [countDone, setCountDone] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setVisible(true), 3000);
@@ -417,7 +420,7 @@ function DaysCounter() {
     const interval = setInterval(() => {
       current = Math.min(current + step, diff);
       setDays(current);
-      if (current >= diff) clearInterval(interval);
+      if (current >= diff) { clearInterval(interval); setCountDone(true); }
     }, 30);
     return () => clearInterval(interval);
   }, [visible]);
@@ -445,16 +448,22 @@ function DaysCounter() {
 
   return (
     <div className="mt-3 md:mt-4 text-center" style={{ animation: 'fadeInUp 1s ease both' }}>
-      <p className="text-rose-400/40 text-[10px] md:text-xs tracking-[0.25em] uppercase mb-1 love-font">
+      <p className="text-rose-300/50 text-[10px] md:text-xs tracking-[0.25em] uppercase mb-1 love-font" style={{ textShadow: '0 0 10px rgba(255,64,129,0.3)' }}>
         te amo desde hace
       </p>
-      <div className="flex items-baseline justify-center gap-1">
-        <span className="text-2xl md:text-3xl font-bold tabular-nums love-font" style={{
+      <div className="flex items-baseline justify-center gap-1 relative">
+        {countDone && (
+          <span className="absolute inset-0 rounded-full" style={{
+            background: 'radial-gradient(circle, rgba(255,64,129,0.25) 0%, transparent 70%)',
+            animation: 'daysGlowPulse 2s ease-in-out infinite',
+          }} />
+        )}
+        <span className="text-2xl md:text-3xl font-bold tabular-nums love-font relative" style={{
           background: 'linear-gradient(135deg, #ff4081, #ff80ab, #ffd1dc)',
           WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
-          filter: 'drop-shadow(0 0 10px rgba(255,64,129,0.3))',
+          filter: 'drop-shadow(0 0 12px rgba(255,64,129,0.4))',
         }}>{days.toLocaleString()}</span>
-        <span className="text-rose-300/50 text-xs md:text-sm love-font">d\u00edas</span>
+        <span className="text-rose-200/60 text-xs md:text-sm love-font">d\u00edas</span>
       </div>
       {timeStr && (
         <p className="text-rose-500/20 text-[10px] tracking-[0.15em] tabular-nums mt-0.5 love-font">{timeStr}</p>
@@ -580,7 +589,7 @@ function SoundToggle() {
 
   return (
     <button onClick={cycleMode} aria-label={labels[mode]}
-      className="absolute top-4 right-16 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group"
+      className="absolute top-4 right-16 z-20 w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group"
       style={{
         background: mode !== 'off' ? 'rgba(255,23,68,0.12)' : 'rgba(255,23,68,0.06)',
         border: `1px solid ${mode !== 'off' ? 'rgba(255,23,68,0.25)' : 'rgba(255,23,68,0.12)'}`,
@@ -590,7 +599,7 @@ function SoundToggle() {
       <span className="text-base transition-transform duration-300" style={{
         animation: mode === 'heartbeat' ? 'heartBeat 1.2s ease-in-out infinite' : mode === 'music' ? 'musicPulse 2s ease-in-out infinite' : 'none',
       }}>{icons[mode]}</span>
-      <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/30 text-[7px] tracking-wider uppercase whitespace-nowrap transition-colors love-font pointer-events-none">
+      <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/50 text-[8px] tracking-wider uppercase whitespace-nowrap transition-all duration-300 love-font pointer-events-none">
         {labels[mode]}
       </span>
     </button>
@@ -619,6 +628,7 @@ export default function LovePage() {
   const [letterOpen, setLetterOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [timelineOpen, setTimelineOpen] = useState(false);
   const [quoteIdx, setQuoteIdx] = useState(0);
   const [showContent, setShowContent] = useState(false);
   const [showQuote, setShowQuote] = useState(false);
@@ -1258,8 +1268,9 @@ export default function LovePage() {
       if (e.key === 'l' || e.key === 'L') { setLetterOpen((o) => !o); e.preventDefault(); }
       if (e.key === 'g' || e.key === 'G') { setGalleryOpen((o) => !o); e.preventDefault(); }
       if (e.key === 's' || e.key === 'S') { setSettingsOpen((o) => !o); e.preventDefault(); }
+      if (e.key === 't' || e.key === 'T') { setTimelineOpen((o) => !o); e.preventDefault(); }
       if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); e.preventDefault(); }
-      if (e.key === 'Escape') { setLetterOpen(false); setGalleryOpen(false); setSettingsOpen(false); }
+      if (e.key === 'Escape') { setLetterOpen(false); setGalleryOpen(false); setSettingsOpen(false); setTimelineOpen(false); }
       if (e.key === ' ') {
         e.preventDefault();
         const cx = window.innerWidth / 2;
@@ -1318,14 +1329,14 @@ export default function LovePage() {
       <div className={`absolute top-4 right-4 z-20 flex items-center gap-2 transition-opacity duration-500 ${isFullscreen ? 'opacity-0 pointer-events-none' : ''}`}>
         {/* Settings Button */}
         <button onClick={() => setSettingsOpen(true)} aria-label="Ajustes"
-          className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
+          className="w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
           style={{
             background: 'rgba(255,23,68,0.06)',
             border: '1px solid rgba(255,23,68,0.1)',
             backdropFilter: 'blur(8px)',
           }}>
           <span className="text-sm transition-transform duration-500 group-hover:rotate-90">&#9881;</span>
-          <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/30 text-[7px] tracking-wider uppercase whitespace-nowrap transition-colors love-font pointer-events-none">
+          <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/50 text-[8px] tracking-wider uppercase whitespace-nowrap transition-all duration-300 love-font pointer-events-none">
             Ajustes
           </span>
         </button>
@@ -1335,27 +1346,27 @@ export default function LovePage() {
       <div className={`absolute top-4 left-4 z-20 flex items-center gap-2 transition-opacity duration-500 ${isFullscreen ? 'opacity-0 pointer-events-none' : ''}`}>
         {/* Download Button */}
         <button onClick={handleDownload} aria-label="Descargar captura"
-          className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
+          className="w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
           style={{
             background: 'rgba(255,23,68,0.06)',
             border: '1px solid rgba(255,23,68,0.1)',
             backdropFilter: 'blur(8px)',
           }}>
           <span className="text-sm">&#128247;</span>
-          <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/30 text-[7px] tracking-wider uppercase whitespace-nowrap transition-colors love-font pointer-events-none">
+          <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/50 text-[8px] tracking-wider uppercase whitespace-nowrap transition-all duration-300 love-font pointer-events-none">
             Captura
           </span>
         </button>
         {/* Fullscreen Button */}
         <button onClick={toggleFullscreen} aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
-          className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
+          className="w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
           style={{
             background: 'rgba(255,23,68,0.06)',
             border: '1px solid rgba(255,23,68,0.1)',
             backdropFilter: 'blur(8px)',
           }}>
           <span className="text-sm">{isFullscreen ? '\u29C9' : '\u26F6'}</span>
-          <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/30 text-[7px] tracking-wider uppercase whitespace-nowrap transition-colors love-font pointer-events-none">
+          <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/50 text-[8px] tracking-wider uppercase whitespace-nowrap transition-all duration-300 love-font pointer-events-none">
             {isFullscreen ? 'Salir' : 'Inmersi\u00f3n'}
           </span>
         </button>
@@ -1417,7 +1428,7 @@ export default function LovePage() {
             </div>
 
             {/* I Love */}
-            <h1 className="text-5xl sm:text-6xl md:text-8xl lg:text-9xl font-bold tracking-tight mb-1 md:mb-2"
+            <h1 className="text-5xl sm:text-6xl md:text-8xl lg:text-9xl font-bold tracking-tight mb-2 md:mb-3"
               style={{
                 fontFamily: "'Playfair Display', Georgia, serif",
                 background: 'linear-gradient(135deg, #ff1744 0%, #ff4081 25%, #ff80ab 50%, #ff4081 75%, #ff1744 100%)',
@@ -1426,6 +1437,13 @@ export default function LovePage() {
                 animation: 'gradientShift 4s ease infinite, textFloat 3.5s ease-in-out infinite',
                 filter: 'drop-shadow(0 0 25px rgba(255,23,68,0.4)) drop-shadow(0 0 50px rgba(255,64,129,0.2))',
               }}>I Love</h1>
+
+            {/* Decorative divider between I Love and Milena */}
+            <div className="flex items-center justify-center gap-2 mb-1 md:mb-2" style={{ animation: 'fadeInUp 0.8s ease 0.6s both' }}>
+              <div className="h-px w-5 md:w-8 bg-gradient-to-r from-transparent to-rose-400/30" />
+              <span className="text-rose-400/40 text-xs" style={{ animation: 'heartBeat 1.2s ease-in-out infinite' }}>&#9829;</span>
+              <div className="h-px w-5 md:w-8 bg-gradient-to-l from-transparent to-rose-400/30" />
+            </div>
 
             {/* Milena */}
             <CharReveal text="Milena" visible={showMilena}
@@ -1448,10 +1466,10 @@ export default function LovePage() {
             </div>
 
             {/* Rotating quote */}
-            <div className="h-10 md:h-12 flex items-center justify-center overflow-hidden">
+            <div className="h-10 md:h-12 flex items-center justify-center overflow-hidden relative">
               {showQuote && (
                 <p key={quoteIdx} className="text-rose-200/50 text-xs md:text-sm tracking-[0.15em] italic love-font max-w-md px-4"
-                  style={{ animation: 'quoteFadeIn 1s ease both' }}>
+                  style={{ animation: 'quoteSlideIn 1.2s cubic-bezier(0.16, 1, 0.3, 1) both' }}>
                   &ldquo;{LOVE_QUOTES[quoteIdx]}&rdquo;
                 </p>
               )}
@@ -1462,7 +1480,7 @@ export default function LovePage() {
           </div>
 
           {/* Buttons row */}
-          <div className="mt-6 md:mt-8 flex flex-col items-center gap-3" style={{ animation: 'fadeInUp 1s ease 2s both' }}>
+          <div className="mt-8 md:mt-12 flex flex-col items-center gap-3" style={{ animation: 'fadeInUp 1s ease 2s both' }}>
             <div className="flex items-center gap-3">
               <MagneticButton onClick={() => setLetterOpen(true)}
                 style={{
@@ -1488,10 +1506,23 @@ export default function LovePage() {
                 <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                   style={{ boxShadow: '0 0 25px rgba(255,64,129,0.15), inset 0 0 25px rgba(255,64,129,0.05)' }} />
               </MagneticButton>
+              <MagneticButton onClick={() => setTimelineOpen(true)}
+                style={{
+                  background: 'linear-gradient(135deg, rgba(255,182,193,0.12), rgba(255,105,135,0.12))',
+                  border: '1px solid rgba(255,105,135,0.2)', backdropFilter: 'blur(10px)',
+                }}>
+                <span className="text-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">&#9203;</span>
+                <span className="text-rose-300/70 text-xs tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
+                  Timeline
+                </span>
+                <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+                  style={{ boxShadow: '0 0 25px rgba(255,105,135,0.15), inset 0 0 25px rgba(255,105,135,0.05)' }} />
+              </MagneticButton>
             </div>
             <PoemGenerator />
             <MessageEditor />
             <LoveQuiz />
+            <WishUponStar />
             {/* Ornate divider */}
             <div className="flex items-center gap-3 mt-2" style={{ animation: 'fadeInUp 0.8s ease 2.3s both' }}>
               <div className="h-px w-8 md:w-16 bg-gradient-to-r from-transparent to-rose-500/15" />
@@ -1501,20 +1532,24 @@ export default function LovePage() {
               <div className="h-px w-8 md:w-16 bg-gradient-to-l from-transparent to-rose-500/15" />
             </div>
             <p className="text-rose-500/20 text-[8px] md:text-[9px] tracking-[0.2em] uppercase">
-              L: carta &middot; G: galer&#237;a &middot; S: ajustes &middot; F: inmersi&#243;n &middot; Q: quiz &middot; espacio: corazones &middot; doble clic: fuegos
+              L: carta &middot; G: galer&#237;a &middot; T: timeline &middot; S: ajustes &middot; F: inmersi&#243;n &middot; Q: quiz &middot; espacio: corazones &middot; doble clic: fuegos
             </p>
           </div>
         </div>
 
         {/* Bottom hint */}
-        <div className="absolute bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 text-center"
+        <div className="absolute bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 text-center pointer-events-none"
           style={{ animation: 'fadeInUp 1s ease 2.5s both' }}>
-          <div className="flex items-center gap-3 justify-center mb-2">
+          <div className="flex items-center gap-3 justify-center mb-2 relative">
+            <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-6 rounded-full pointer-events-none" style={{
+              background: 'radial-gradient(ellipse, rgba(255,64,129,0.06) 0%, transparent 70%)',
+              animation: 'hintGlow 3s ease-in-out infinite',
+            }} />
             <div className="h-px w-10 md:w-16 bg-gradient-to-r from-transparent to-rose-500/15" />
             <svg width="8" height="8" viewBox="0 0 8 8" className="opacity-25">
               <path d="M4 0L4.7 3.2L8 4L4.7 4.8L4 8L3.3 4.8L0 4L3.3 3.2Z" fill="#ff80ab"/>
             </svg>
-            <p className="text-rose-400/25 text-[10px] md:text-xs tracking-[0.2em] uppercase love-font">
+            <p className="text-rose-300/35 text-[10px] md:text-xs tracking-[0.2em] uppercase love-font relative">
               mueve el cursor &middot; haz clic &middot; siente el amor
             </p>
             <svg width="8" height="8" viewBox="0 0 8 8" className="opacity-25">
@@ -1524,8 +1559,8 @@ export default function LovePage() {
           </div>
           <div className="flex justify-center gap-3">
             {['&#9829;', '&#9829;', '&#9829;', '&#9829;', '&#9829;'].map((h, i) => (
-              <span key={i} className="text-rose-500/15 text-xs" dangerouslySetInnerHTML={{ __html: h }}
-                style={{ animation: `softPulse 2.5s ease-in-out infinite ${i * 0.3}s` }}></span>
+              <span key={i} className="text-rose-500/20 text-xs" dangerouslySetInnerHTML={{ __html: h }}
+                style={{ animation: `heartWave 2s ease-in-out infinite ${i * 0.15}s`, transformOrigin: 'center bottom' }}></span>
             ))}
           </div>
         </div>
@@ -1533,6 +1568,7 @@ export default function LovePage() {
 
       <LoveLetterModal open={letterOpen} onClose={() => setLetterOpen(false)} onOpen={handleLetterOpen} />
       <GalleryModal open={galleryOpen} onClose={() => setGalleryOpen(false)} />
+      <LoveTimeline open={timelineOpen} onClose={() => setTimelineOpen(false)} />
       <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} onChange={setSettings} />
 
       <style jsx global>{`
@@ -1544,7 +1580,13 @@ export default function LovePage() {
         @keyframes ambientGlow { 0%{opacity:0.6;transform:scale(0.9)}100%{opacity:1;transform:scale(1.1)} }
         @keyframes softPulse { 0%,100%{opacity:0.2;transform:scale(1)}50%{opacity:0.5;transform:scale(1.15)} }
         @keyframes quoteFadeIn { 0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)} }
+        @keyframes quoteSlideIn { 0%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:translateY(0)} }
         @keyframes musicPulse { 0%,100%{transform:scale(1);opacity:0.9}50%{transform:scale(1.1);opacity:1} }
+        @keyframes daysGlowPulse { 0%,100%{opacity:0.5;transform:scale(0.95)}50%{opacity:1;transform:scale(1.1)} }
+        @keyframes hintGlow { 0%,100%{opacity:0.3}50%{opacity:0.8} }
+        @keyframes heartWave { 0%,100%{transform:translateY(0) scale(1)}25%{transform:translateY(-3px) scale(1.1)}50%{transform:translateY(0) scale(1)}75%{transform:translateY(2px) scale(0.95)} }
+        @keyframes btnShimmer { 0%{background-position:200% 0}100%{background-position:-200% 0} }
+        @keyframes btnGlowPulse { 0%,100%{opacity:0.5}50%{opacity:1} }
         @keyframes cursorShimmer {
           0% { filter: drop-shadow(0 0 6px rgba(255,23,68,0.6)) hue-rotate(0deg); }
           50% { filter: drop-shadow(0 0 12px rgba(255,100,150,0.8)) hue-rotate(15deg); }
@@ -1615,11 +1657,24 @@ function MagneticButton({ children, onClick, style, className = '' }: {
   return (
     <button ref={ref} onClick={onClick}
       onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave}
-      className={`group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-500 active:scale-95 ${className}`}
+      className={`group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-500 active:scale-95 overflow-hidden ${className}`}
       style={{ ...style, willChange: 'transform' }}>
       {/* Inner glow ring on hover */}
       <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-700"
         style={{ boxShadow: 'inset 0 0 15px rgba(255,23,68,0.15)' }} />
+      {/* Shimmer effect on hover */}
+      <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+        style={{
+          background: 'linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.08) 45%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.08) 55%, transparent 60%)',
+          backgroundSize: '200% 100%',
+          animation: 'btnShimmer 1.5s ease-in-out infinite',
+        }} />
+      {/* Pulse glow ring on hover */}
+      <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+        style={{
+          boxShadow: '0 0 20px rgba(255,23,68,0.2), 0 0 40px rgba(255,64,129,0.1)',
+          animation: 'btnGlowPulse 2s ease-in-out infinite',
+        }} />
       {children}
     </button>
   );

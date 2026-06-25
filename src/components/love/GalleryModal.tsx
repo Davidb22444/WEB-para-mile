@@ -62,7 +62,7 @@ export function GalleryModal({ open, onClose }: { open: boolean; onClose: () => 
           border: '1px solid rgba(255,23,68,0.15)',
           boxShadow: '0 0 60px rgba(255,23,68,0.1), 0 0 120px rgba(255,64,129,0.05)',
         }}>
-          <div className="relative aspect-[3/4] bg-black/50 rounded-2xl overflow-hidden">
+          <div className="relative aspect-[3/4] sm:aspect-[4/5] md:aspect-[3/4] bg-black/50 rounded-2xl overflow-hidden">
             <img src={img.src} alt={img.caption}
               key={idx}
               className="absolute inset-0 w-full h-full object-cover"
@@ -73,7 +73,7 @@ export function GalleryModal({ open, onClose }: { open: boolean; onClose: () => 
             <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-black/80 to-transparent" />
             {/* Caption */}
             <div className="absolute bottom-0 left-0 right-0 p-6">
-              <p className="text-white/90 text-lg md:text-xl font-light love-font tracking-wide" style={{ textShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>{img.caption}</p>
+              <p className="text-white text-lg md:text-xl font-light love-font tracking-wide" style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8), 0 0 20px rgba(0,0,0,0.6), 0 0 40px rgba(0,0,0,0.4)' }}>{img.caption}</p>
               <div className="flex items-center gap-3 mt-2">
                 <div className="h-px flex-1 bg-gradient-to-r from-transparent to-white/20" />
                 <p className="text-white/40 text-[10px] tracking-[0.25em] uppercase">
@@ -94,14 +94,14 @@ export function GalleryModal({ open, onClose }: { open: boolean; onClose: () => 
 
         {/* Nav buttons */}
         <button onClick={(e) => { e.stopPropagation(); goPrev(); }}
-          className="absolute left-2 md:-left-14 top-1/2 -translate-y-1/2 w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 z-10"
-          style={{ background: 'rgba(255,23,68,0.15)', border: '1px solid rgba(255,23,68,0.25)', backdropFilter: 'blur(8px)' }}>
-          <span className="text-white/70 text-lg">&#8249;</span>
+          className="absolute left-2 md:-left-14 top-1/2 -translate-y-1/2 w-11 h-11 md:w-12 md:h-12 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 z-10"
+          style={{ background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.2)', backdropFilter: 'blur(12px)', boxShadow: '0 0 20px rgba(0,0,0,0.5)' }}>
+          <span className="text-white text-xl drop-shadow-lg">&#8249;</span>
         </button>
         <button onClick={(e) => { e.stopPropagation(); goNext(); }}
-          className="absolute right-2 md:-right-14 top-1/2 -translate-y-1/2 w-10 h-10 md:w-12 md:h-12 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 z-10"
-          style={{ background: 'rgba(255,23,68,0.15)', border: '1px solid rgba(255,23,68,0.25)', backdropFilter: 'blur(8px)' }}>
-          <span className="text-white/70 text-lg">&#8250;</span>
+          className="absolute right-2 md:-right-14 top-1/2 -translate-y-1/2 w-11 h-11 md:w-12 md:h-12 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 z-10"
+          style={{ background: 'rgba(0,0,0,0.5)', border: '1px solid rgba(255,255,255,0.2)', backdropFilter: 'blur(12px)', boxShadow: '0 0 20px rgba(0,0,0,0.5)' }}>
+          <span className="text-white text-xl drop-shadow-lg">&#8250;</span>
         </button>
 
         {/* Dots indicator */}

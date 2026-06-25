@@ -88,7 +88,7 @@ export function PoemGenerator() {
       )}
 
       <button onClick={generate} disabled={loading}
-        className="group relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full transition-all duration-300 hover:scale-105"
+        className="group relative inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-full transition-all duration-300 hover:scale-105"
         style={{
           background: 'linear-gradient(135deg, rgba(255,64,129,0.08), rgba(255,128,171,0.06))',
           border: '1px solid rgba(255,64,129,0.12)',
