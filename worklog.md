@@ -74,13 +74,79 @@ A polished, production-quality love-themed interactive webpage for Milena. Featu
   - Mobile viewport (375x812): renders correctly, all elements visible
   - Zero console errors
 
+## Round 3 Status: COMPLETED (see below)
+
+## Round 3 - Previous Unresolved Issues (RESOLVED)
+- ~~Add background music toggle~~ → ✅ Web Audio API heartbeat sound toggle
+- ~~Add a "days together" counter~~ → ✅ Animated days counter ("Te amo desde hace 906 días")
+- ~~Add double-click for alternative burst pattern~~ → ✅ Firework ring burst on double-click
+- ~~Add confetti effect on letter open~~ → ✅ 80-particle confetti explosion on modal open
+
+---
+Task ID: 3
+Agent: webDevReview Cron Agent (Round 3)
+Task: Major feature expansion, styling improvements, QA
+
+Work Log:
+- **QA Phase**: Opened page with agent-browser, verified zero errors, tested all existing features
+- **New Features Implemented**:
+  1. **Twinkling Star Field** - 120 canvas-rendered stars with individual twinkle speeds and offsets, soft pink color, regenerate on resize
+  2. **Shooting Stars / Comets** - Random shooting stars (every ~5s, 50% chance), with gradient trail, bright head with glow, natural fade-out
+  3. **Double-Click Firework Ring** - 20 hearts arranged in a circle expanding outward with gravity, plus 30 colorful sparkles in a ring pattern
+  4. **Confetti Explosion on Letter Open** - 80 confetti particles (mix of rectangles, circles, and mini hearts) with gravity, rotation, and fade-out in 10 colors
+  5. **Animated Days Counter** - "Te amo desde hace X días" counting up from Jan 1 2024 to today (906 days), animates on page load with 30ms steps, appears 3s after load
+  6. **Heartbeat Sound Toggle** - Web Audio API generating realistic double-thump heartbeat (sine waves at 60Hz/80Hz with frequency decay), 1.2s interval, toggle button with heartbeat/silent icons
+- **Styling Enhancements**:
+  1. **Letter Modal Redesign**: Paper texture SVG overlay, decorative inset border, corner ornaments, separator, 3D perspective slide-in with rotateX, enhanced shadow with inset shadow, gradient animated heading
+  2. **Wax Seal** - CSS radial gradient sphere at top of letter with inset highlight, realistic red wax look, bounce-in animation with 500ms delay
+  3. **12 Floating Hearts** (up from 10) with more variety
+  4. **"Doble clic para fuegos artificiales"** hint text below letter button
+  5. **2 additional love quotes** (total 10 now)
+  6. **Unicode entities** used consistently for emoji in JSX
+- **Technical Improvements**:
+  1. `createHeart` returns `Heart | Heart[]` for ring burst (multiple hearts)
+  2. Proper type narrowing with `'x' in heart` checks
+  3. `ctx.setTransform()` instead of `ctx.scale()` for proper DPR reset on resize
+  4. Fixed lint error: removed `setState` directly in effect, replaced with refs
+
+Stage Summary:
+- 6 major new features added
+- 6 styling improvements
+- 4 technical improvements
+- All QA tests pass: zero errors, all new features verified working
+- Lint: clean (0 errors after fix)
+
+---
+## Current Project Status
+A rich, feature-complete love-themed interactive webpage for Milena. Features: canvas particle system (hearts, rose petals, sparkles, confetti), twinkling star field, shooting stars, mouse-tracking custom cursor, click burst, double-click firework ring, love letter modal with wax seal/paper texture/corner ornaments + confetti explosion, rotating love quotes (10 total), heartbeat ECG animation, animated days counter (906 days), heartbeat sound toggle (Web Audio API), cinematic vignette + noise overlays, Playfair Display font, full mobile support.
+
+## Completed Modifications (Round 3)
+- **src/app/page.tsx**: Major expansion - added Star/ShootingStar/Confetti types, star field rendering, shooting star system, confetti system, double-click firework ring, DaysCounter component, SoundToggle component with Web Audio API, enhanced LoveLetterModal with wax seal/paper texture/ornaments, 12 floating hearts, 10 love quotes
+
+## Verification Results
+- **Lint**: Clean (0 errors after fixing setState-in-effect)
+- **Dev server**: All 200 responses, HMR working
+- **Agent-browser QA**:
+  - Zero console errors
+  - Sound toggle: confirmed state change
+  - Days counter: "TE AMO DESDE HACE 906 días" renders and animates
+  - Love quotes: rotating through all 10 quotes (observed 4 different quotes)
+  - Letter modal: opens with wax seal, corner ornaments, separator, full letter content, close button
+  - Confetti: triggered on letter open
+  - Double-click firework: triggered on Milena heading
+  - Star field: 120 twinkling stars in background
+  - Shooting stars: occasional comets with gradient trails
+  - 12 floating CSS hearts
+  - Mobile viewport (375x812): renders correctly
+
 ## Unresolved Issues / Next Phase Recommendations
-- Add background music toggle (romantic instrumental)
-- Add a "days together" counter with animated numbers
-- Add photo gallery with fade-in carousel
-- Add particle density/settings panel
-- Add double-click for alternative burst pattern
-- Consider WebGL/Three.js for 3D heart particles
-- Add confetti effect on letter open
-- Add share/download functionality
+- Add a photo gallery modal/carousel with fade-in transitions
 - Add a "memory timeline" section scrollable below the fold
+- Add particle density/settings panel
+- Consider WebGL/Three.js for 3D heart particles
+- Add share/download/screenshot functionality
+- Add a "write your own message" feature
+- Add parallax scrolling with multiple sections
+- Add background music (actual audio file, not just heartbeat)
+- Add keyboard shortcuts (space for burst, M for music, L for letter)
+- Improve mobile: swipe gestures for interactions

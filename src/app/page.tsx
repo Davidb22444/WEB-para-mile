@@ -2,11 +2,14 @@
 
 import { useEffect, useRef, useCallback, useState } from 'react';
 
-/* ──────────────── Types ──────────────── */
+/* ═══════════════════════════════════════════
+   Types
+   ═══════════════════════════════════════════ */
 interface Heart {
   x: number; y: number; size: number; speedX: number; speedY: number;
   opacity: number; rotation: number; rotationSpeed: number; color: string;
-  life: number; maxLife: number; type: 'floating' | 'trail' | 'burst';
+  life: number; maxLife: number; type: 'floating' | 'trail' | 'burst' | 'ring';
+  ringRadius?: number; ringAngle?: number; ringExpandSpeed?: number;
 }
 
 interface Petal {
@@ -18,6 +21,24 @@ interface Petal {
 interface Sparkle {
   x: number; y: number; size: number; opacity: number;
   life: number; maxLife: number; speedX: number; speedY: number;
+  color?: string;
+}
+
+interface Star {
+  x: number; y: number; size: number; baseOpacity: number;
+  twinkleSpeed: number; twinkleOffset: number;
+}
+
+interface ShootingStar {
+  x: number; y: number; speedX: number; speedY: number;
+  life: number; maxLife: number; length: number; opacity: number;
+}
+
+interface Confetti {
+  x: number; y: number; size: number; speedX: number; speedY: number;
+  rotation: number; rotationSpeed: number; color: string;
+  opacity: number; life: number; maxLife: number;
+  shape: 'rect' | 'circle' | 'heart';
 }
 
 interface BackgroundOrb {
@@ -25,7 +46,9 @@ interface BackgroundOrb {
   vx: number; vy: number; opacity: number; pulse: number;
 }
 
-/* ──────────────── Constants ──────────────── */
+/* ═══════════════════════════════════════════
+   Constants
+   ═══════════════════════════════════════════ */
 const HEART_COLORS = [
   '#ff1744', '#ff4081', '#f50057', '#e91e63', '#ff6090',
   '#ff80ab', '#ff3377', '#d50032', '#ff6b81', '#ff4757',
@@ -40,22 +63,32 @@ const PETAL_COLORS = [
 
 const SPARKLE_COLORS = ['#fff', '#ffd1dc', '#ffb6c1', '#ffc0cb', '#ffe4e1'];
 
-const LOVE_QUOTES = [
-  'Eres la razón por la que mi corazón late',
-  'Cada momento contigo es un regalo del universo',
-  'Tu sonrisa ilumina mis días más oscuros',
-  'En tus ojos encuentro mi hogar',
-  'Eres el sueño que no quiero despertar',
-  'Mi corazón es tuyo, hoy y siempre',
-  'Juntos somos la historia de amor más bonita',
-  'Eres mi persona favorita en todo el mundo',
+const CONFETTI_COLORS = [
+  '#ff1744', '#ff4081', '#ff80ab', '#ffd1dc', '#fff',
+  '#ff6090', '#f50057', '#ffc1cc', '#ffeb3b', '#e040fb',
 ];
 
-/* ──────────────── Canvas Drawing Helpers ──────────────── */
-function drawHeart(
-  ctx: CanvasRenderingContext2D, x: number, y: number,
-  size: number, rotation: number, color: string, opacity: number
-) {
+const LOVE_QUOTES = [
+  'Eres la raz\u00f3n por la que mi coraz\u00f3n late',
+  'Cada momento contigo es un regalo del universo',
+  'Tu sonrisa ilumina mis d\u00edas m\u00e1s oscuros',
+  'En tus ojos encuentro mi hogar',
+  'Eres el sue\u00f1o que no quiero despertar',
+  'Mi coraz\u00f3n es tuyo, hoy y siempre',
+  'Juntos somos la historia de amor m\u00e1s bonita',
+  'Eres mi persona favorita en todo el mundo',
+  'Contigo cada segundo vale la pena',
+  'Amarte es la mejor decisi\u00f3n que he tomado',
+];
+
+// The day love began
+const LOVE_START_DATE = new Date('2024-01-01');
+
+/* ═══════════════════════════════════════════
+   Canvas Drawing Helpers
+   ═══════════════════════════════════════════ */
+function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number,
+  size: number, rotation: number, color: string, opacity: number) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rotation);
@@ -63,7 +96,6 @@ function drawHeart(
   ctx.fillStyle = color;
   ctx.shadowColor = color;
   ctx.shadowBlur = size * 0.6;
-
   ctx.beginPath();
   const s = size;
   ctx.moveTo(0, s * 0.3);
@@ -72,8 +104,6 @@ function drawHeart(
   ctx.bezierCurveTo(s * 0.15, s * 0.9, s, s * 0.6, s, s * 0.3);
   ctx.bezierCurveTo(s, -s * 0.25, 0, -s * 0.25, 0, s * 0.3);
   ctx.fill();
-
-  // inner highlight
   ctx.shadowBlur = 0;
   ctx.globalAlpha = opacity * 0.3;
   ctx.fillStyle = '#fff';
@@ -81,41 +111,34 @@ function drawHeart(
   const is = s * 0.3;
   ctx.ellipse(-s * 0.35, -s * 0.1, is * 0.6, is * 0.4, -0.4, 0, Math.PI * 2);
   ctx.fill();
-
   ctx.restore();
 }
 
-function drawPetal(
-  ctx: CanvasRenderingContext2D, x: number, y: number,
-  size: number, rotation: number, color: string, opacity: number
-) {
+function drawPetal(ctx: CanvasRenderingContext2D, x: number, y: number,
+  size: number, rotation: number, color: string, opacity: number) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rotation);
   ctx.globalAlpha = opacity;
   ctx.fillStyle = color;
-
   ctx.beginPath();
   ctx.moveTo(0, 0);
   ctx.bezierCurveTo(size * 0.4, -size * 0.6, size * 1.2, -size * 0.4, size * 1.5, 0);
   ctx.bezierCurveTo(size * 1.2, size * 0.4, size * 0.4, size * 0.6, 0, 0);
   ctx.fill();
-
-  // vein
-  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
   ctx.lineWidth = 0.5;
   ctx.beginPath();
   ctx.moveTo(size * 0.1, 0);
   ctx.quadraticCurveTo(size * 0.7, -size * 0.05, size * 1.3, 0);
   ctx.stroke();
-
   ctx.restore();
 }
 
 function drawSparkle(ctx: CanvasRenderingContext2D, sp: Sparkle) {
   ctx.save();
   ctx.globalAlpha = sp.opacity;
-  ctx.fillStyle = SPARKLE_COLORS[Math.floor(sp.life) % SPARKLE_COLORS.length];
+  ctx.fillStyle = sp.color || SPARKLE_COLORS[Math.floor(sp.life) % SPARKLE_COLORS.length];
   ctx.shadowColor = '#fff';
   ctx.shadowBlur = sp.size * 2;
   const s = sp.size;
@@ -133,100 +156,143 @@ function drawSparkle(ctx: CanvasRenderingContext2D, sp: Sparkle) {
   ctx.restore();
 }
 
-/* ──────────────── Love Letter Modal ──────────────── */
-function LoveLetterModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  if (!open) return null;
-  return (
-    <div
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
-      onClick={onClose}
-      style={{ animation: 'fadeIn 0.4s ease' }}
-    >
-      {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+function drawMiniHeart(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, opacity: number) {
+  ctx.save();
+  ctx.globalAlpha = opacity;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  const s = size;
+  ctx.moveTo(0, s * 0.3);
+  ctx.bezierCurveTo(0, -s * 0.2, -s, -s * 0.2, -s, s * 0.3);
+  ctx.bezierCurveTo(-s, s * 0.6, -s * 0.15, s * 0.85, 0, s * 1.1);
+  ctx.bezierCurveTo(s * 0.15, s * 0.85, s, s * 0.6, s, s * 0.3);
+  ctx.bezierCurveTo(s, -s * 0.2, 0, -s * 0.2, 0, s * 0.3);
+  ctx.fill();
+  ctx.restore();
+}
 
-      {/* Letter card */}
-      <div
-        className="relative max-w-lg w-full rounded-2xl p-8 md:p-10 overflow-hidden"
+/* ═══════════════════════════════════════════
+   Love Letter Modal (Enhanced)
+   ═══════════════════════════════════════════ */
+function LoveLetterModal({ open, onClose, onOpen }: {
+  open: boolean; onClose: () => void; onOpen: () => void;
+}) {
+  const enteredRef = useRef(false);
+  const prevOpen = useRef(false);
+
+  // Trigger confetti on open
+  useEffect(() => {
+    if (open && !prevOpen.current) {
+      onOpen();
+      enteredRef.current = false;
+      const t = setTimeout(() => { enteredRef.current = true; }, 100);
+      prevOpen.current = true;
+      return () => clearTimeout(t);
+    }
+    if (!open) {
+      enteredRef.current = false;
+      prevOpen.current = false;
+    }
+  }, [open, onOpen]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+      onClick={onClose} style={{ animation: 'fadeIn 0.4s ease' }}>
+      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="relative max-w-lg w-full rounded-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         style={{
-          background: 'linear-gradient(145deg, #1a0a10, #2a1020, #1a0a10)',
-          border: '1px solid rgba(255, 23, 68, 0.2)',
-          boxShadow: '0 0 60px rgba(255, 23, 68, 0.15), 0 0 120px rgba(255, 64, 129, 0.08)',
-          animation: 'letterSlideIn 0.6s cubic-bezier(0.16, 1, 0.3, 1)',
-        }}
-      >
-        {/* Decorative corner hearts */}
-        <div className="absolute top-3 left-4 text-rose-500/20 text-lg">♥</div>
-        <div className="absolute top-3 right-4 text-rose-500/20 text-lg">♥</div>
-        <div className="absolute bottom-3 left-4 text-rose-500/20 text-lg">♥</div>
-        <div className="absolute bottom-3 right-4 text-rose-500/20 text-lg">♥</div>
-
-        {/* Letter content */}
-        <div className="text-center mb-6">
-          <span className="text-4xl">💌</span>
-          <h2 className="mt-3 text-2xl md:text-3xl font-bold" style={{
-            fontFamily: "'Playfair Display', Georgia, serif",
-            background: 'linear-gradient(135deg, #ff80ab, #ffd1dc, #ff4081)',
-            WebkitBackgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            backgroundClip: 'text',
-          }}>
-            Carta de Amor
-          </h2>
-        </div>
-
-        <div className="space-y-4 text-rose-100/80 leading-relaxed text-sm md:text-base" style={{
-          fontFamily: "'Playfair Display', Georgia, serif",
-          fontStyle: 'italic',
+          background: 'linear-gradient(160deg, #1e0c14, #2c1222, #1e0c14)',
+          border: '1px solid rgba(255,23,68,0.15)',
+          boxShadow: '0 0 80px rgba(255,23,68,0.12), 0 0 160px rgba(255,64,129,0.06), inset 0 0 80px rgba(0,0,0,0.3)',
+          animation: 'letterSlideIn 0.7s cubic-bezier(0.16, 1, 0.3, 1)',
         }}>
-          <p>Mi preciosa Milena,</p>
-          <p>
-            Cada día que pasa, me doy cuenta de lo afortunado que soy de tenerte en mi vida.
-            Eres la luz que guía mi camino, la sonrisa que alegra mis días y el amor que llena mi corazón.
-          </p>
-          <p>
-            No hay un solo momento en el que no piense en ti. Tu voz es mi melodía favorita,
-            tu abrazo es mi refugio seguro, y tu amor es el mayor regalo que la vida me ha dado.
-          </p>
-          <p>
-            Prometo amarte hoy, mañana y todos los días de nuestra vida. Eres y siempre serás
-            mi persona favorita en este mundo y en cualquier otro.
-          </p>
-          <p className="text-right text-rose-300/90 mt-6">
-            Con todo mi amor,<br />
-            <span className="text-lg font-bold not-italic" style={{
-              background: 'linear-gradient(135deg, #ff1744, #ff4081)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              backgroundClip: 'text',
+        {/* Paper texture overlay */}
+        <div className="absolute inset-0 opacity-[0.04] pointer-events-none" style={{
+          backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ff80ab' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
+        }} />
+
+        {/* Decorative border inset */}
+        <div className="absolute inset-3 rounded-xl pointer-events-none"
+          style={{ border: '1px solid rgba(255,23,68,0.08)' }} />
+
+        {/* Corner ornaments */}
+        <div className="absolute top-5 left-5 text-rose-500/15 text-xs tracking-widest">&#10047;</div>
+        <div className="absolute top-5 right-5 text-rose-500/15 text-xs tracking-widest">&#10047;</div>
+        <div className="absolute bottom-5 left-5 text-rose-500/15 text-xs tracking-widest">&#10047;</div>
+        <div className="absolute bottom-5 right-5 text-rose-500/15 text-xs tracking-widest">&#10047;</div>
+
+        <div className="relative p-8 md:p-10">
+          {/* Wax seal */}
+          <div className="absolute -top-5 left-1/2 -translate-x-1/2 z-10" style={{
+            animation: 'sealBounce 0.6s ease 0.5s both',
+          }}>
+            <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{
+              background: 'radial-gradient(circle at 35% 35%, #ff4466, #cc0033, #8b0020)',
+              boxShadow: '0 2px 10px rgba(200,0,50,0.5), inset 0 1px 2px rgba(255,150,150,0.3)',
+              border: '2px solid rgba(255,100,120,0.3)',
             }}>
-              Para Siempre Tuyo ♥
-            </span>
-          </p>
-        </div>
+              <span className="text-lg">&#9829;</span>
+            </div>
+          </div>
 
-        {/* Close button */}
-        <div className="mt-8 text-center">
-          <button
-            onClick={onClose}
-            className="px-6 py-2 rounded-full text-sm tracking-wider uppercase transition-all duration-300 hover:scale-105"
-            style={{
-              background: 'linear-gradient(135deg, rgba(255,23,68,0.2), rgba(255,64,129,0.2))',
-              border: '1px solid rgba(255, 23, 68, 0.3)',
-              color: '#ff80ab',
-              fontFamily: "'Playfair Display', Georgia, serif",
-            }}
-          >
-            Cerrar ♥
-          </button>
-        </div>
+          {/* Header */}
+          <div className="text-center mb-6 mt-4">
+            <span className="text-3xl block mb-2">&#128140;</span>
+            <h2 className="text-2xl md:text-3xl font-bold love-font" style={{
+              background: 'linear-gradient(135deg, #ff80ab, #ffd1dc, #ff4081, #ffd1dc, #ff80ab)',
+              backgroundSize: '200% 200%',
+              WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
+              animation: 'gradientShift 4s ease infinite',
+            }}>Carta de Amor</h2>
+            <div className="mt-2 flex items-center justify-center gap-2">
+              <div className="h-px w-16 bg-gradient-to-r from-transparent to-rose-400/30" />
+              <span className="text-rose-400/30 text-xs">&#10045;&#10045;&#10045;</span>
+              <div className="h-px w-16 bg-gradient-to-l from-transparent to-rose-400/30" />
+            </div>
+          </div>
 
+          {/* Letter body */}
+          <div className="space-y-4 text-rose-100/75 leading-relaxed text-sm md:text-base love-font" style={{ fontStyle: 'italic' }}>
+            <p className="text-rose-200/90">Mi preciosa Milena,</p>
+            <p>Cada d\u00eda que pasa, me doy cuenta de lo afortunado que soy de tenerte en mi vida. Eres la luz que gu\u00eda mi camino, la sonrisa que alegra mis d\u00edas y el amor que llena mi coraz\u00f3n.</p>
+            <p>No hay un solo momento en el que no piense en ti. Tu voz es mi melod\u00eda favorita, tu abrazo es mi refugio seguro, y tu amor es el mayor regalo que la vida me ha dado.</p>
+            <p>Prometo amarte hoy, ma\u00f1ana y todos los d\u00edas de nuestra vida. Eres y siempre ser\u00e1s mi persona favorita en este mundo y en cualquier otro.</p>
+            <p className="text-right text-rose-300/90 mt-6">
+              Con todo mi amor,<br />
+              <span className="text-lg font-bold not-italic" style={{
+                background: 'linear-gradient(135deg, #ff1744, #ff4081)',
+                WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
+              }}>Para Siempre Tuyo &#9829;</span>
+            </p>
+          </div>
+
+          {/* Close button */}
+          <div className="mt-8 text-center">
+            <button onClick={onClose}
+              className="px-6 py-2.5 rounded-full text-sm tracking-wider uppercase transition-all duration-300 hover:scale-105 active:scale-95 love-font"
+              style={{
+                background: 'linear-gradient(135deg, rgba(255,23,68,0.2), rgba(255,64,129,0.15))',
+                border: '1px solid rgba(255,23,68,0.3)',
+                color: '#ff80ab',
+                boxShadow: '0 0 20px rgba(255,23,68,0.1)',
+              }}>
+              Cerrar &#9829;
+            </button>
+          </div>
+        </div>
         <style>{`
           @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
           @keyframes letterSlideIn {
-            from { opacity: 0; transform: translateY(40px) scale(0.9); }
-            to { opacity: 1; transform: translateY(0) scale(1); }
+            from { opacity: 0; transform: translateY(50px) scale(0.85) rotateX(5deg); }
+            to { opacity: 1; transform: translateY(0) scale(1) rotateX(0deg); }
+          }
+          @keyframes sealBounce {
+            0% { opacity: 0; transform: translateX(-50%) translateY(-20px) scale(0.5); }
+            60% { transform: translateX(-50%) translateY(3px) scale(1.1); }
+            100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
           }
         `}</style>
       </div>
@@ -234,24 +300,20 @@ function LoveLetterModal({ open, onClose }: { open: boolean; onClose: () => void
   );
 }
 
-/* ──────────────── Heartbeat Visualizer ──────────────── */
+/* ═══════════════════════════════════════════
+   Heartbeat Visualizer
+   ═══════════════════════════════════════════ */
 function HeartbeatLine() {
   return (
     <div className="w-full max-w-xs mx-auto">
-      <svg viewBox="0 0 200 40" className="w-full h-6" preserveAspectRatio="none">
-        <path
-          d="M0,20 L40,20 L50,20 L55,5 L60,35 L65,10 L70,30 L75,20 L85,20 L90,20 L95,8 L100,32 L105,12 L110,28 L115,20 L125,20 L140,20 L145,20 L150,5 L155,35 L160,10 L165,30 L170,20 L200,20"
-          fill="none"
-          stroke="url(#heartbeatGrad)"
-          strokeWidth="1.5"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          strokeDasharray="300"
-          strokeDashoffset="300"
-          style={{ animation: 'drawHeartbeat 2.5s ease-in-out infinite' }}
-        />
+      <svg viewBox="0 0 200 40" className="w-full h-5 md:h-6" preserveAspectRatio="none">
+        <path d="M0,20 L40,20 L50,20 L55,5 L60,35 L65,10 L70,30 L75,20 L85,20 L90,20 L95,8 L100,32 L105,12 L110,28 L115,20 L125,20 L140,20 L145,20 L150,5 L155,35 L160,10 L165,30 L170,20 L200,20"
+          fill="none" stroke="url(#hbGrad)" strokeWidth="1.5"
+          strokeLinecap="round" strokeLinejoin="round"
+          strokeDasharray="300" strokeDashoffset="300"
+          style={{ animation: 'drawHB 2.5s ease-in-out infinite' }} />
         <defs>
-          <linearGradient id="heartbeatGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+          <linearGradient id="hbGrad" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#ff1744" stopOpacity="0" />
             <stop offset="30%" stopColor="#ff4081" stopOpacity="0.8" />
             <stop offset="50%" stopColor="#ff80ab" stopOpacity="1" />
@@ -260,18 +322,128 @@ function HeartbeatLine() {
           </linearGradient>
         </defs>
       </svg>
-      <style>{`
-        @keyframes drawHeartbeat {
-          0% { stroke-dashoffset: 300; }
-          50% { stroke-dashoffset: 0; }
-          100% { stroke-dashoffset: -300; }
-        }
-      `}</style>
+      <style>{`@keyframes drawHB { 0%{stroke-dashoffset:300}50%{stroke-dashoffset:0}100%{stroke-dashoffset:-300} }`}</style>
     </div>
   );
 }
 
-/* ──────────────── Main Page ──────────────── */
+/* ═══════════════════════════════════════════
+   Animated Days Counter
+   ═══════════════════════════════════════════ */
+function DaysCounter() {
+  const [days, setDays] = useState(0);
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setVisible(true), 3000);
+    return () => clearTimeout(t);
+  }, []);
+
+  useEffect(() => {
+    if (!visible) return;
+    const diff = Math.floor((Date.now() - LOVE_START_DATE.getTime()) / 86400000);
+    let current = 0;
+    const step = Math.max(1, Math.floor(diff / 60));
+    const interval = setInterval(() => {
+      current = Math.min(current + step, diff);
+      setDays(current);
+      if (current >= diff) clearInterval(interval);
+    }, 30);
+    return () => clearInterval(interval);
+  }, [visible]);
+
+  if (!visible) return null;
+
+  return (
+    <div className="mt-3 md:mt-4 text-center" style={{ animation: 'fadeInUp 1s ease both' }}>
+      <p className="text-rose-400/40 text-[10px] md:text-xs tracking-[0.25em] uppercase mb-1 love-font">
+        te amo desde hace
+      </p>
+      <div className="flex items-baseline justify-center gap-1">
+        <span className="text-2xl md:text-3xl font-bold tabular-nums love-font" style={{
+          background: 'linear-gradient(135deg, #ff4081, #ff80ab, #ffd1dc)',
+          WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
+          filter: 'drop-shadow(0 0 10px rgba(255,64,129,0.3))',
+        }}>{days.toLocaleString()}</span>
+        <span className="text-rose-300/50 text-xs md:text-sm love-font">d\u00edas</span>
+      </div>
+    </div>
+  );
+}
+
+/* ═══════════════════════════════════════════
+   Sound Toggle (Web Audio API heartbeat)
+   ═══════════════════════════════════════════ */
+function SoundToggle() {
+  const [playing, setPlaying] = useState(false);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const playHeartbeat = useCallback(() => {
+    const ctx = audioCtxRef.current || new AudioContext();
+    audioCtxRef.current = ctx;
+
+    const beat = () => {
+      if (ctx.state === 'closed') return;
+      const now = ctx.currentTime;
+
+      // First thump (louder)
+      const osc1 = ctx.createOscillator();
+      const gain1 = ctx.createGain();
+      osc1.type = 'sine';
+      osc1.frequency.setValueAtTime(60, now);
+      osc1.frequency.exponentialRampToValueAtTime(40, now + 0.15);
+      gain1.gain.setValueAtTime(0.25, now);
+      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+      osc1.connect(gain1).connect(ctx.destination);
+      osc1.start(now);
+      osc1.stop(now + 0.25);
+
+      // Second thump (softer, delayed)
+      const osc2 = ctx.createOscillator();
+      const gain2 = ctx.createGain();
+      osc2.type = 'sine';
+      osc2.frequency.setValueAtTime(80, now + 0.2);
+      osc2.frequency.exponentialRampToValueAtTime(50, now + 0.35);
+      gain2.gain.setValueAtTime(0.12, now + 0.2);
+      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+      osc2.connect(gain2).connect(ctx.destination);
+      osc2.start(now + 0.2);
+      osc2.stop(now + 0.4);
+    };
+
+    beat();
+    intervalRef.current = setInterval(beat, 1200);
+  }, []);
+
+  const stopHeartbeat = useCallback(() => {
+    if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
+    if (audioCtxRef.current) { audioCtxRef.current.close(); audioCtxRef.current = null; }
+  }, []);
+
+  const toggle = () => {
+    if (playing) { stopHeartbeat(); setPlaying(false); }
+    else { playHeartbeat(); setPlaying(true); }
+  };
+
+  return (
+    <button onClick={toggle} aria-label={playing ? 'Silenciar' : 'Escuchar latido'}
+      className="absolute top-4 right-4 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
+      style={{
+        background: 'rgba(255,23,68,0.08)',
+        border: '1px solid rgba(255,23,68,0.15)',
+        backdropFilter: 'blur(8px)',
+      }}>
+      <span className="text-base" style={{ animation: playing ? 'heartBeat 1.2s ease-in-out infinite' : 'none' }}>
+        {playing ? '💓' : '🔇'}
+      </span>
+    </button>
+  );
+}
+
+/* ═══════════════════════════════════════════
+   Main Page
+   ═══════════════════════════════════════════ */
 export default function LovePage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
@@ -279,7 +451,10 @@ export default function LovePage() {
   const heartsRef = useRef<Heart[]>([]);
   const petalsRef = useRef<Petal[]>([]);
   const sparklesRef = useRef<Sparkle[]>([]);
+  const confettiRef = useRef<Confetti[]>([]);
   const orbsRef = useRef<BackgroundOrb[]>([]);
+  const starsRef = useRef<Star[]>([]);
+  const shootingStarsRef = useRef<ShootingStar[]>([]);
   const animFrameRef = useRef<number>(0);
   const glowRef = useRef(0);
   const [mounted, setMounted] = useState(false);
@@ -288,70 +463,89 @@ export default function LovePage() {
   const [showContent, setShowContent] = useState(false);
   const [showQuote, setShowQuote] = useState(false);
 
-  const createHeart = useCallback(
-    (type: Heart['type'], x?: number, y?: number): Heart => {
-      const canvas = canvasRef.current;
-      if (!canvas) return {} as Heart;
-      const w = canvas.width;
-      const h = canvas.height;
-      const baseSize =
-        type === 'burst' ? 8 + Math.random() * 14 :
-        type === 'trail' ? 4 + Math.random() * 14 :
-        8 + Math.random() * 20;
-      return {
-        x: x ?? Math.random() * w,
-        y: type === 'floating' ? h + 20 : y ?? Math.random() * h,
-        size: baseSize,
-        speedX: type === 'burst' ? (Math.random() - 0.5) * 5 : (Math.random() - 0.5) * 0.4,
-        speedY: type === 'floating' ? -(0.4 + Math.random() * 1.2) :
-                type === 'burst' ? (Math.random() - 0.5) * 5 : (Math.random() - 0.5) * 0.3,
-        opacity: 0.3 + Math.random() * 0.7,
+  // Confetti burst callback
+  const triggerConfetti = useCallback((cx: number, cy: number) => {
+    for (let i = 0; i < 80; i++) {
+      const angle = (Math.PI * 2 * i) / 80 + (Math.random() - 0.5) * 0.5;
+      const speed = 3 + Math.random() * 8;
+      const shapes: Confetti['shape'][] = ['rect', 'circle', 'heart'];
+      confettiRef.current.push({
+        x: cx, y: cy,
+        size: 3 + Math.random() * 5,
+        speedX: Math.cos(angle) * speed,
+        speedY: Math.sin(angle) * speed - 3,
         rotation: Math.random() * Math.PI * 2,
-        rotationSpeed: (Math.random() - 0.5) * 0.04,
-        color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
+        rotationSpeed: (Math.random() - 0.5) * 0.3,
+        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+        opacity: 1,
         life: 0,
-        maxLife: type === 'trail' ? 50 + Math.random() * 40 :
-                 type === 'burst' ? 35 + Math.random() * 30 :
-                 250 + Math.random() * 300,
-        type,
-      };
-    },
-    []
-  );
+        maxLife: 80 + Math.random() * 60,
+        shape: shapes[Math.floor(Math.random() * shapes.length)],
+      });
+    }
+  }, []);
+
+  const createHeart = useCallback((type: Heart['type'], x?: number, y?: number, count?: number, angle?: number): Heart | Heart[] => {
+    const canvas = canvasRef.current;
+    if (!canvas) return {} as Heart;
+    const w = canvas.width;
+    const h = canvas.height;
+
+    // Ring burst returns multiple hearts in a circle
+    if (type === 'ring' && count && angle !== undefined) {
+      const results: Heart[] = [];
+      for (let i = 0; i < count; i++) {
+        const a = (Math.PI * 2 * i) / count;
+        const speed = 3 + Math.random() * 2;
+        results.push({
+          x: x ?? 0, y: y ?? 0, size: 6 + Math.random() * 8,
+          speedX: Math.cos(a) * speed, speedY: Math.sin(a) * speed,
+          opacity: 0.8 + Math.random() * 0.2, rotation: Math.random() * Math.PI * 2,
+          rotationSpeed: (Math.random() - 0.5) * 0.06,
+          color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
+          life: 0, maxLife: 50 + Math.random() * 30, type: 'ring',
+        });
+      }
+      return results;
+    }
+
+    const baseSize = type === 'burst' ? 8 + Math.random() * 14 : type === 'trail' ? 4 + Math.random() * 14 : 8 + Math.random() * 20;
+    return {
+      x: x ?? Math.random() * w, y: type === 'floating' ? h + 20 : y ?? Math.random() * h,
+      size: baseSize,
+      speedX: type === 'burst' ? (Math.random() - 0.5) * 5 : (Math.random() - 0.5) * 0.4,
+      speedY: type === 'floating' ? -(0.4 + Math.random() * 1.2) : type === 'burst' ? (Math.random() - 0.5) * 5 : (Math.random() - 0.5) * 0.3,
+      opacity: 0.3 + Math.random() * 0.7, rotation: Math.random() * Math.PI * 2,
+      rotationSpeed: (Math.random() - 0.5) * 0.04,
+      color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
+      life: 0,
+      maxLife: type === 'trail' ? 50 + Math.random() * 40 : type === 'burst' ? 35 + Math.random() * 30 : 250 + Math.random() * 300,
+      type,
+    };
+  }, []);
 
   const createPetal = useCallback((x?: number, y?: number): Petal => {
     const canvas = canvasRef.current;
     if (!canvas) return {} as Petal;
     return {
-      x: x ?? Math.random() * canvas.width,
-      y: y ?? -20,
-      size: 8 + Math.random() * 12,
-      speedX: (Math.random() - 0.5) * 0.6,
-      speedY: 0.3 + Math.random() * 0.8,
-      opacity: 0.3 + Math.random() * 0.5,
-      rotation: Math.random() * Math.PI * 2,
-      rotationSpeed: (Math.random() - 0.5) * 0.02,
+      x: x ?? Math.random() * canvas.width, y: y ?? -20,
+      size: 8 + Math.random() * 12, speedX: (Math.random() - 0.5) * 0.6,
+      speedY: 0.3 + Math.random() * 0.8, opacity: 0.3 + Math.random() * 0.5,
+      rotation: Math.random() * Math.PI * 2, rotationSpeed: (Math.random() - 0.5) * 0.02,
       color: PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)],
-      life: 0,
-      maxLife: 400 + Math.random() * 400,
-      sway: Math.random() * Math.PI * 2,
-      swaySpeed: 0.01 + Math.random() * 0.02,
+      life: 0, maxLife: 400 + Math.random() * 400,
+      sway: Math.random() * Math.PI * 2, swaySpeed: 0.01 + Math.random() * 0.02,
     };
   }, []);
 
-  const createSparkle = useCallback((x: number, y: number): Sparkle => ({
-    x, y,
-    size: 1 + Math.random() * 3,
-    opacity: 1,
-    life: 0,
+  const createSparkle = useCallback((x: number, y: number, color?: string): Sparkle => ({
+    x, y, size: 1 + Math.random() * 3, opacity: 1, life: 0,
     maxLife: 15 + Math.random() * 25,
-    speedX: (Math.random() - 0.5) * 2,
-    speedY: (Math.random() - 0.5) * 2,
+    speedX: (Math.random() - 0.5) * 2, speedY: (Math.random() - 0.5) * 2, color,
   }), []);
 
   useEffect(() => {
     setMounted(true);
-    // Entrance sequence
     const t1 = setTimeout(() => setShowContent(true), 300);
     const t2 = setTimeout(() => setShowQuote(true), 1500);
 
@@ -366,7 +560,20 @@ export default function LovePage() {
       canvas.height = window.innerHeight * dpr;
       canvas.style.width = window.innerWidth + 'px';
       canvas.style.height = window.innerHeight + 'px';
-      ctx.scale(dpr, dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      // Regenerate stars on resize
+      starsRef.current = [];
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      for (let i = 0; i < 120; i++) {
+        starsRef.current.push({
+          x: Math.random() * W, y: Math.random() * H,
+          size: 0.3 + Math.random() * 1.5,
+          baseOpacity: 0.2 + Math.random() * 0.6,
+          twinkleSpeed: 0.005 + Math.random() * 0.02,
+          twinkleOffset: Math.random() * Math.PI * 2,
+        });
+      }
     };
     resize();
     window.addEventListener('resize', resize);
@@ -376,33 +583,24 @@ export default function LovePage() {
 
     // Initialize orbs
     const orbColors = [
-      'rgba(255, 23, 68, 0.06)', 'rgba(255, 64, 129, 0.05)',
-      'rgba(245, 0, 87, 0.06)', 'rgba(233, 30, 99, 0.04)',
-      'rgba(252, 92, 125, 0.05)', 'rgba(255, 128, 171, 0.04)',
+      'rgba(255,23,68,0.06)', 'rgba(255,64,129,0.05)', 'rgba(245,0,87,0.06)',
+      'rgba(233,30,99,0.04)', 'rgba(252,92,125,0.05)', 'rgba(255,128,171,0.04)',
     ];
     for (let i = 0; i < 8; i++) {
       orbsRef.current.push({
         x: Math.random() * W(), y: Math.random() * H(),
-        radius: 120 + Math.random() * 280,
-        color: orbColors[i % orbColors.length],
+        radius: 120 + Math.random() * 280, color: orbColors[i % orbColors.length],
         vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25,
         opacity: 0.4 + Math.random() * 0.6, pulse: Math.random() * Math.PI * 2,
       });
     }
-
-    // Initial floating hearts
     for (let i = 0; i < 12; i++) {
       const h = createHeart('floating');
-      h.y = Math.random() * H();
-      h.life = Math.random() * h.maxLife;
-      heartsRef.current.push(h);
+      if ('x' in h) { h.y = Math.random() * H(); h.life = Math.random() * h.maxLife; heartsRef.current.push(h); }
     }
-    // Initial petals
     for (let i = 0; i < 6; i++) {
       const p = createPetal();
-      p.y = Math.random() * H();
-      p.life = Math.random() * p.maxLife;
-      petalsRef.current.push(p);
+      if ('x' in p) { p.y = Math.random() * H(); p.life = Math.random() * p.maxLife; petalsRef.current.push(p); }
     }
 
     // ── Event Handlers ──
@@ -411,83 +609,64 @@ export default function LovePage() {
       m.prevX = m.x; m.prevY = m.y;
       m.x = e.clientX; m.y = e.clientY;
       m.speed = Math.sqrt((m.x - m.prevX) ** 2 + (m.y - m.prevY) ** 2);
-
-      // Update custom cursor position via ref (no re-render)
-      if (cursorRef.current) {
-        cursorRef.current.style.transform = `translate(${m.x - 12}px, ${m.y - 12}px)`;
-      }
-
-      // Trail hearts
+      if (cursorRef.current) cursorRef.current.style.transform = `translate(${m.x - 12}px, ${m.y - 12}px)`;
       const trailCount = Math.min(Math.floor(m.speed / 10) + 1, 4);
       for (let i = 0; i < trailCount; i++) {
-        heartsRef.current.push(createHeart('trail',
-          m.x + (Math.random() - 0.5) * 25,
-          m.y + (Math.random() - 0.5) * 25
-        ));
+        const h = createHeart('trail', m.x + (Math.random() - 0.5) * 25, m.y + (Math.random() - 0.5) * 25);
+        if ('x' in h) heartsRef.current.push(h);
       }
-
-      // Sparkles
       const sparkleCount = Math.min(Math.floor(m.speed / 6) + 1, 6);
       for (let i = 0; i < sparkleCount; i++) {
-        sparklesRef.current.push(createSparkle(
-          m.x + (Math.random() - 0.5) * 35,
-          m.y + (Math.random() - 0.5) * 35
-        ));
+        sparklesRef.current.push(createSparkle(m.x + (Math.random() - 0.5) * 35, m.y + (Math.random() - 0.5) * 35));
       }
-
       glowRef.current = Math.min(m.speed / 25, 1);
     };
 
     const handleClick = (e: MouseEvent) => {
       for (let i = 0; i < 25; i++) {
-        heartsRef.current.push(createHeart('burst', e.clientX, e.clientY));
+        const h = createHeart('burst', e.clientX, e.clientY);
+        if ('x' in h) heartsRef.current.push(h);
       }
       for (let i = 0; i < 12; i++) {
-        sparklesRef.current.push(createSparkle(
-          e.clientX + (Math.random() - 0.5) * 80,
-          e.clientY + (Math.random() - 0.5) * 80
-        ));
+        sparklesRef.current.push(createSparkle(e.clientX + (Math.random() - 0.5) * 80, e.clientY + (Math.random() - 0.5) * 80));
       }
-      // Also create some petals on click
       for (let i = 0; i < 5; i++) {
         const p = createPetal(e.clientX, e.clientY);
-        p.speedX = (Math.random() - 0.5) * 3;
-        p.speedY = (Math.random() - 0.5) * 3;
-        p.maxLife = 60 + Math.random() * 40;
-        petalsRef.current.push(p);
+        if ('x' in p) { p.speedX = (Math.random() - 0.5) * 3; p.speedY = (Math.random() - 0.5) * 3; p.maxLife = 60 + Math.random() * 40; petalsRef.current.push(p); }
       }
     };
 
-    const handleMouseLeave = () => {
-      if (cursorRef.current) {
-        cursorRef.current.style.opacity = '0';
+    const handleDblClick = (e: MouseEvent) => {
+      // Firework ring burst
+      const ring = createHeart('ring', e.clientX, e.clientY, 20, 0);
+      if (Array.isArray(ring)) heartsRef.current.push(...ring);
+      // Sparkle ring
+      for (let i = 0; i < 30; i++) {
+        const a = (Math.PI * 2 * i) / 30;
+        const speed = 2 + Math.random() * 4;
+        sparklesRef.current.push({
+          x: e.clientX, y: e.clientY, size: 2 + Math.random() * 3,
+          opacity: 1, life: 0, maxLife: 25 + Math.random() * 20,
+          speedX: Math.cos(a) * speed, speedY: Math.sin(a) * speed,
+          color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+        });
       }
     };
-    const handleMouseEnter = () => {
-      if (cursorRef.current) {
-        cursorRef.current.style.opacity = '1';
-      }
-    };
+
+    const handleMouseLeave = () => { if (cursorRef.current) cursorRef.current.style.opacity = '0'; };
+    const handleMouseEnter = () => { if (cursorRef.current) cursorRef.current.style.opacity = '1'; };
 
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('click', handleClick);
+    window.addEventListener('dblclick', handleDblClick);
     document.addEventListener('mouseleave', handleMouseLeave);
     document.addEventListener('mouseenter', handleMouseEnter);
 
-    // Touch support
-    const handleTouchMove = (e: TouchEvent) => {
-      e.preventDefault();
-      const t = e.touches[0];
-      handleMouseMove({ clientX: t.clientX, clientY: t.clientY } as MouseEvent);
-    };
-    const handleTouchStart = (e: TouchEvent) => {
-      const t = e.touches[0];
-      handleClick({ clientX: t.clientX, clientY: t.clientY } as MouseEvent);
-    };
+    const handleTouchMove = (e: TouchEvent) => { e.preventDefault(); const t = e.touches[0]; handleMouseMove({ clientX: t.clientX, clientY: t.clientY } as MouseEvent); };
+    const handleTouchStart = (e: TouchEvent) => { const t = e.touches[0]; handleClick({ clientX: t.clientX, clientY: t.clientY } as MouseEvent); };
     window.addEventListener('touchmove', handleTouchMove, { passive: false });
     window.addEventListener('touchstart', handleTouchStart, { passive: true });
 
-    // ── Animation Loop ──
     let frame = 0;
 
     const animate = () => {
@@ -495,10 +674,9 @@ export default function LovePage() {
       const h = H();
       const m = mouseRef.current;
 
-      // Clear
       ctx.clearRect(0, 0, w, h);
 
-      // Dark gradient background
+      // Background gradient
       const bg = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
       bg.addColorStop(0, '#150810');
       bg.addColorStop(1, '#08020a');
@@ -507,108 +685,139 @@ export default function LovePage() {
 
       frame++;
 
-      // ── Background Orbs ──
-      orbsRef.current.forEach((orb) => {
+      // ── Stars ──
+      starsRef.current.forEach(star => {
+        const twinkle = Math.sin(frame * star.twinkleSpeed + star.twinkleOffset);
+        const opacity = star.baseOpacity * (0.5 + twinkle * 0.5);
+        ctx.globalAlpha = opacity;
+        ctx.fillStyle = '#ffd1dc';
+        ctx.beginPath();
+        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
+      // ── Shooting Stars ──
+      if (frame % 300 === 150 && Math.random() < 0.5) {
+        shootingStarsRef.current.push({
+          x: Math.random() * w * 0.8, y: Math.random() * h * 0.3,
+          speedX: 4 + Math.random() * 4, speedY: 2 + Math.random() * 2,
+          life: 0, maxLife: 40 + Math.random() * 30, length: 40 + Math.random() * 60, opacity: 1,
+        });
+      }
+      shootingStarsRef.current = shootingStarsRef.current.filter(ss => {
+        ss.life++;
+        if (ss.life >= ss.maxLife) return false;
+        ss.x += ss.speedX; ss.y += ss.speedY;
+        ss.opacity = 1 - ss.life / ss.maxLife;
+        const tailX = ss.x - (ss.speedX / Math.sqrt(ss.speedX ** 2 + ss.speedY ** 2)) * ss.length * ss.opacity;
+        const tailY = ss.y - (ss.speedY / Math.sqrt(ss.speedX ** 2 + ss.speedY ** 2)) * ss.length * ss.opacity;
+        const grad = ctx.createLinearGradient(tailX, tailY, ss.x, ss.y);
+        grad.addColorStop(0, 'transparent');
+        grad.addColorStop(0.7, `rgba(255,200,220,${ss.opacity * 0.3})`);
+        grad.addColorStop(1, `rgba(255,255,255,${ss.opacity * 0.9})`);
+        ctx.save();
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 1.5;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tailX, tailY);
+        ctx.lineTo(ss.x, ss.y);
+        ctx.stroke();
+        // Bright head
+        ctx.fillStyle = `rgba(255,255,255,${ss.opacity})`;
+        ctx.shadowColor = '#ffd1dc';
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.arc(ss.x, ss.y, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        return true;
+      });
+
+      // ── Orbs ──
+      orbsRef.current.forEach(orb => {
         orb.pulse += 0.008;
         const pulseScale = 1 + Math.sin(orb.pulse) * 0.15;
         const r = orb.radius * pulseScale;
-
-        const dx = m.x - orb.x;
-        const dy = m.y - orb.y;
+        const dx = m.x - orb.x; const dy = m.y - orb.y;
         const dist = Math.sqrt(dx * dx + dy * dy);
-        if (dist < 400 && dist > 0) {
-          const force = (400 - dist) / 400 * 0.003;
-          orb.x += dx * force;
-          orb.y += dy * force;
-        }
-
-        orb.x += orb.vx;
-        orb.y += orb.vy;
-        if (orb.x < -r) orb.x = w + r;
-        if (orb.x > w + r) orb.x = -r;
-        if (orb.y < -r) orb.y = h + r;
-        if (orb.y > h + r) orb.y = -r;
-
+        if (dist < 400 && dist > 0) { const f = (400 - dist) / 400 * 0.003; orb.x += dx * f; orb.y += dy * f; }
+        orb.x += orb.vx; orb.y += orb.vy;
+        if (orb.x < -r) orb.x = w + r; if (orb.x > w + r) orb.x = -r;
+        if (orb.y < -r) orb.y = h + r; if (orb.y > h + r) orb.y = -r;
         const g = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, r);
-        g.addColorStop(0, orb.color);
-        g.addColorStop(1, 'transparent');
-        ctx.fillStyle = g;
-        ctx.fillRect(orb.x - r, orb.y - r, r * 2, r * 2);
+        g.addColorStop(0, orb.color); g.addColorStop(1, 'transparent');
+        ctx.fillStyle = g; ctx.fillRect(orb.x - r, orb.y - r, r * 2, r * 2);
       });
 
       // ── Mouse Glow ──
       const gi = glowRef.current;
       const mg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 250);
-      mg.addColorStop(0, `rgba(255, 23, 68, ${0.1 + gi * 0.12})`);
-      mg.addColorStop(0.4, `rgba(255, 64, 129, ${0.05 + gi * 0.06})`);
+      mg.addColorStop(0, `rgba(255,23,68,${0.1 + gi * 0.12})`);
+      mg.addColorStop(0.4, `rgba(255,64,129,${0.05 + gi * 0.06})`);
       mg.addColorStop(1, 'transparent');
-      ctx.fillStyle = mg;
-      ctx.fillRect(m.x - 250, m.y - 250, 500, 500);
+      ctx.fillStyle = mg; ctx.fillRect(m.x - 250, m.y - 250, 500, 500);
 
-      // ── Spawn Particles ──
+      // ── Spawn ──
       if (frame % 35 === 0 && heartsRef.current.filter(x => x.type === 'floating').length < 18) {
-        heartsRef.current.push(createHeart('floating'));
+        const h = createHeart('floating');
+        if ('x' in h) heartsRef.current.push(h);
       }
       if (frame % 50 === 0 && petalsRef.current.length < 12) {
-        petalsRef.current.push(createPetal());
+        const p = createPetal();
+        if ('x' in p) petalsRef.current.push(p);
       }
 
-      // ── Update & Draw Petals ──
+      // ── Petals ──
       petalsRef.current = petalsRef.current.filter(p => {
+        if (!('x' in p)) return false;
         p.life++;
         if (p.life >= p.maxLife) return false;
         const lr = p.life / p.maxLife;
-
         p.sway += p.swaySpeed;
         p.x += p.speedX + Math.sin(p.sway) * 0.8;
         p.y += p.speedY;
         p.rotation += p.rotationSpeed + Math.sin(p.sway) * 0.01;
-
         if (lr < 0.1) p.opacity = lr / 0.1 * 0.4;
         else if (lr > 0.8) p.opacity *= 0.97;
-
         drawPetal(ctx, p.x, p.y, p.size, p.rotation, p.color, p.opacity);
         return true;
       });
 
-      // ── Update & Draw Hearts ──
+      // ── Hearts ──
       heartsRef.current = heartsRef.current.filter(heart => {
+        if (!('x' in heart)) return false;
         heart.life++;
         if (heart.life >= heart.maxLife) return false;
         const lr = heart.life / heart.maxLife;
-
         if (heart.type === 'floating') {
           heart.y += heart.speedY;
           heart.x += heart.speedX + Math.sin(heart.life * 0.015) * 0.4;
-          const dx = heart.x - m.x;
-          const dy = heart.y - m.y;
+          const dx = heart.x - m.x; const dy = heart.y - m.y;
           const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < 120 && dist > 0) {
-            heart.x += (dx / dist) * 2;
-            heart.y += (dy / dist) * 2;
-          }
+          if (dist < 120 && dist > 0) { heart.x += (dx / dist) * 2; heart.y += (dy / dist) * 2; }
           if (lr < 0.08) heart.opacity = lr / 0.08 * (0.25 + Math.random() * 0.35);
           else if (lr > 0.75) heart.opacity *= 0.98;
         } else if (heart.type === 'trail') {
-          heart.y += heart.speedY - 0.6;
-          heart.x += heart.speedX;
-          heart.opacity = (1 - lr) * 0.7;
-          heart.size *= 1.004;
+          heart.y += heart.speedY - 0.6; heart.x += heart.speedX;
+          heart.opacity = (1 - lr) * 0.7; heart.size *= 1.004;
         } else if (heart.type === 'burst') {
-          heart.speedX *= 0.95;
-          heart.speedY *= 0.95;
-          heart.x += heart.speedX;
-          heart.y += heart.speedY;
-          heart.opacity = (1 - lr) * 0.85;
-          heart.size *= 0.995;
+          heart.speedX *= 0.95; heart.speedY *= 0.95;
+          heart.x += heart.speedX; heart.y += heart.speedY;
+          heart.opacity = (1 - lr) * 0.85; heart.size *= 0.995;
+        } else if (heart.type === 'ring') {
+          heart.speedX *= 0.94; heart.speedY *= 0.94;
+          heart.x += heart.speedX; heart.y += heart.speedY;
+          heart.speedY += 0.05; // gravity
+          heart.opacity = (1 - lr) * 0.9; heart.size *= 0.998;
         }
-
         heart.rotation += heart.rotationSpeed;
         drawHeart(ctx, heart.x, heart.y, heart.size, heart.rotation, heart.color, heart.opacity);
         return true;
       });
 
-      // ── Update & Draw Sparkles ──
+      // ── Sparkles ──
       sparklesRef.current = sparklesRef.current.filter(sp => {
         sp.life++;
         if (sp.life >= sp.maxLife) return false;
@@ -619,14 +828,44 @@ export default function LovePage() {
         return true;
       });
 
-      // ── Limit Particles ──
-      if (heartsRef.current.length > 180) heartsRef.current = heartsRef.current.slice(-180);
-      if (sparklesRef.current.length > 250) sparklesRef.current = sparklesRef.current.slice(-250);
+      // ── Confetti ──
+      confettiRef.current = confettiRef.current.filter(c => {
+        c.life++;
+        if (c.life >= c.maxLife) return false;
+        const lr = c.life / c.maxLife;
+        c.speedY += 0.12; // gravity
+        c.speedX *= 0.99;
+        c.x += c.speedX;
+        c.y += c.speedY;
+        c.rotation += c.rotationSpeed;
+        c.opacity = lr > 0.7 ? (1 - lr) / 0.3 : 1;
+
+        ctx.save();
+        ctx.globalAlpha = c.opacity;
+        ctx.translate(c.x, c.y);
+        ctx.rotate(c.rotation);
+        ctx.fillStyle = c.color;
+
+        if (c.shape === 'rect') {
+          ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+        } else if (c.shape === 'circle') {
+          ctx.beginPath();
+          ctx.arc(0, 0, c.size / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          drawMiniHeart(ctx, 0, 0, c.size * 0.5, c.color, c.opacity);
+        }
+        ctx.restore();
+        return true;
+      });
+
+      // ── Limits ──
+      if (heartsRef.current.length > 250) heartsRef.current = heartsRef.current.slice(-250);
+      if (sparklesRef.current.length > 300) sparklesRef.current = sparklesRef.current.slice(-300);
       if (petalsRef.current.length > 15) petalsRef.current = petalsRef.current.slice(-15);
+      if (confettiRef.current.length > 200) confettiRef.current = confettiRef.current.slice(-200);
 
-      // Decay glow
       glowRef.current *= 0.95;
-
       animFrameRef.current = requestAnimationFrame(animate);
     };
 
@@ -637,52 +876,43 @@ export default function LovePage() {
       window.removeEventListener('resize', resize);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('click', handleClick);
+      window.removeEventListener('dblclick', handleDblClick);
       document.removeEventListener('mouseleave', handleMouseLeave);
       document.removeEventListener('mouseenter', handleMouseEnter);
       window.removeEventListener('touchmove', handleTouchMove);
       window.removeEventListener('touchstart', handleTouchStart);
       cancelAnimationFrame(animFrameRef.current);
     };
-  }, [createHeart, createPetal, createSparkle]);
+  }, [createHeart, createPetal, createSparkle, triggerConfetti]);
 
-  // Rotate love quotes
   useEffect(() => {
     if (!showQuote) return;
-    const interval = setInterval(() => {
-      setQuoteIdx((prev) => (prev + 1) % LOVE_QUOTES.length);
-    }, 5000);
+    const interval = setInterval(() => setQuoteIdx((prev) => (prev + 1) % LOVE_QUOTES.length), 5000);
     return () => clearInterval(interval);
   }, [showQuote]);
 
   const isTouchDevice = typeof window !== 'undefined' && 'ontouchstart' in window;
 
+  const handleLetterOpen = useCallback(() => {
+    // Burst confetti from center-top of screen
+    const cx = window.innerWidth / 2;
+    const cy = window.innerHeight / 2;
+    triggerConfetti(cx, cy);
+  }, [triggerConfetti]);
+
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-[#08020a] select-none">
-      {/* Canvas */}
-      <canvas
-        ref={canvasRef}
-        className="absolute inset-0 z-0"
-        style={{ cursor: isTouchDevice ? 'default' : 'none' }}
-      />
+      <canvas ref={canvasRef} className="absolute inset-0 z-0"
+        style={{ cursor: isTouchDevice ? 'default' : 'none' }} />
 
-      {/* Custom Cursor (hidden on touch) */}
+      {/* Custom Cursor */}
       {!isTouchDevice && (
-        <div
-          ref={cursorRef}
-          className="pointer-events-none fixed z-[200] will-change-transform"
-          style={{
-            left: 0, top: 0,
-            width: 24, height: 24,
-            opacity: 0,
-            transition: 'opacity 0.3s ease',
-            filter: 'drop-shadow(0 0 6px rgba(255,23,68,0.6))',
-          }}
-        >
+        <div ref={cursorRef} className="pointer-events-none fixed z-[200] will-change-transform"
+          style={{ left: 0, top: 0, width: 24, height: 24, opacity: 0, transition: 'opacity 0.3s ease',
+            filter: 'drop-shadow(0 0 6px rgba(255,23,68,0.6))' }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M12 20C12 20 21 12 21 7.5C21 4.18629 18.3137 1.5 15 1.5C13.3431 1.5 11.8746 2.22924 10.8836 3.375C10.8352 3.4302 10.7648 3.4302 10.7164 3.375C9.72536 2.22924 8.25686 1.5 6.5 1.5C3.18629 1.5 0.5 4.18629 0.5 7.5C0.5 12 12 20 12 20Z"
-              fill="#ff1744" fillOpacity="0.85" stroke="#ff80ab" strokeWidth="0.5"
-            />
+            <path d="M12 20C12 20 21 12 21 7.5C21 4.18629 18.3137 1.5 15 1.5C13.3431 1.5 11.8746 2.22924 10.8836 3.375C10.8352 3.4302 10.7648 3.4302 10.7164 3.375C9.72536 2.22924 8.25686 1.5 6.5 1.5C3.18629 1.5 0.5 4.18629 0.5 7.5C0.5 12 12 20 12 20Z"
+              fill="#ff1744" fillOpacity="0.85" stroke="#ff80ab" strokeWidth="0.5" />
           </svg>
           <div className="absolute inset-0 rounded-full animate-ping" style={{
             background: 'radial-gradient(circle, rgba(255,23,68,0.3) 0%, transparent 70%)',
@@ -691,21 +921,21 @@ export default function LovePage() {
         </div>
       )}
 
-      {/* Vignette Overlay */}
-      <div className="pointer-events-none fixed inset-0 z-[2]" style={{
-        background: 'radial-gradient(ellipse at center, transparent 40%, rgba(5,1,3,0.7) 100%)',
-      }} />
+      {/* Sound Toggle */}
+      <SoundToggle />
 
-      {/* Noise Texture Overlay */}
+      {/* Vignette */}
+      <div className="pointer-events-none fixed inset-0 z-[2]"
+        style={{ background: 'radial-gradient(ellipse at center, transparent 40%, rgba(5,1,3,0.7) 100%)' }} />
+
+      {/* Noise */}
       <div className="pointer-events-none fixed inset-0 z-[3] opacity-[0.03]" style={{
-        backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E")`,
-        backgroundRepeat: 'repeat',
-        backgroundSize: '128px 128px',
+        backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
+        backgroundRepeat: 'repeat', backgroundSize: '128px 128px',
       }} />
 
       {/* ── Main Content ── */}
       <div className="relative z-10 flex min-h-screen flex-col items-center justify-center px-4">
-        {/* Floating CSS hearts */}
         {mounted && (
           <>
             <FloatingHeart delay={0} left="8%" size="text-2xl md:text-3xl" />
@@ -718,40 +948,30 @@ export default function LovePage() {
             <FloatingHeart delay={4} left="65%" size="text-xl" />
             <FloatingHeart delay={2.5} left="30%" size="text-base" />
             <FloatingHeart delay={7} left="55%" size="text-lg" />
+            <FloatingHeart delay={8.5} left="72%" size="text-base" />
+            <FloatingHeart delay={0.8} left="38%" size="text-sm" />
           </>
         )}
 
-        {/* Main Text Block */}
-        <div
-          className="text-center transition-all duration-1000 ease-out"
-          style={{
-            opacity: showContent ? 1 : 0,
-            transform: showContent ? 'translateY(0)' : 'translateY(40px)',
-          }}
-        >
-          {/* Ambient glow behind text */}
+        <div className="text-center transition-all duration-1000 ease-out"
+          style={{ opacity: showContent ? 1 : 0, transform: showContent ? 'translateY(0)' : 'translateY(40px)' }}>
+          {/* Ambient glow */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden>
             <div className="w-[400px] h-[250px] md:w-[600px] md:h-[300px] rounded-full" style={{
               background: 'radial-gradient(ellipse, rgba(255,23,68,0.08) 0%, rgba(255,64,129,0.04) 40%, transparent 70%)',
-              filter: 'blur(40px)',
-              animation: 'ambientGlow 4s ease-in-out infinite alternate',
+              filter: 'blur(40px)', animation: 'ambientGlow 4s ease-in-out infinite alternate',
             }} />
           </div>
 
           <div className="relative">
-            {/* Top decorative row */}
+            {/* Top decorative */}
             <div className="flex items-center justify-center gap-3 md:gap-4 mb-4 md:mb-6"
-              style={{ animation: 'fadeInDown 1s ease 0.5s both' }}
-            >
-              <span className="text-3xl md:text-4xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite' }}>
-                ❤️
-              </span>
+              style={{ animation: 'fadeInDown 1s ease 0.5s both' }}>
+              <span className="text-3xl md:text-4xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite' }}>&#10084;&#65039;</span>
               <p className="text-rose-300/70 text-xs md:text-sm tracking-[0.35em] uppercase font-light love-font">
                 para ti, siempre
               </p>
-              <span className="text-3xl md:text-4xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite 0.3s' }}>
-                ❤️
-              </span>
+              <span className="text-3xl md:text-4xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite 0.3s' }}>&#10084;&#65039;</span>
             </div>
 
             {/* I Love */}
@@ -763,10 +983,7 @@ export default function LovePage() {
                 WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
                 animation: 'gradientShift 4s ease infinite, textFloat 3.5s ease-in-out infinite',
                 filter: 'drop-shadow(0 0 25px rgba(255,23,68,0.4)) drop-shadow(0 0 50px rgba(255,64,129,0.2))',
-              }}
-            >
-              I Love
-            </h1>
+              }}>I Love</h1>
 
             {/* Milena */}
             <h1 className="text-6xl sm:text-7xl md:text-9xl lg:text-[11rem] font-black tracking-tight"
@@ -777,61 +994,52 @@ export default function LovePage() {
                 WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
                 animation: 'gradientShift 3.5s ease infinite, textFloat 3.5s ease-in-out infinite 0.4s',
                 filter: 'drop-shadow(0 0 35px rgba(255,23,68,0.5)) drop-shadow(0 0 70px rgba(255,64,129,0.3))',
-                marginTop: '-0.05em',
-                lineHeight: 1,
-              }}
-            >
-              Milena
-            </h1>
+                marginTop: '-0.05em', lineHeight: 1,
+              }}>Milena</h1>
 
-            {/* Heartbeat ECG line */}
-            <div className="mt-4 md:mt-6 mb-2">
+            {/* Heartbeat */}
+            <div className="mt-4 md:mt-6 mb-1">
               <HeartbeatLine />
             </div>
 
-            {/* Rotating love quote */}
+            {/* Rotating quote */}
             <div className="h-10 md:h-12 flex items-center justify-center overflow-hidden">
               {showQuote && (
-                <p
-                  key={quoteIdx}
-                  className="text-rose-200/50 text-xs md:text-sm tracking-[0.15em] italic love-font max-w-md px-4"
-                  style={{ animation: 'quoteFadeIn 1s ease both' }}
-                >
+                <p key={quoteIdx} className="text-rose-200/50 text-xs md:text-sm tracking-[0.15em] italic love-font max-w-md px-4"
+                  style={{ animation: 'quoteFadeIn 1s ease both' }}>
                   &ldquo;{LOVE_QUOTES[quoteIdx]}&rdquo;
                 </p>
               )}
             </div>
+
+            {/* Days counter */}
+            <DaysCounter />
           </div>
 
-          {/* Love Letter Button */}
-          <div className="mt-6 md:mt-8" style={{ animation: 'fadeInUp 1s ease 2s both' }}>
-            <button
-              onClick={() => setLetterOpen(true)}
+          {/* Buttons row */}
+          <div className="mt-6 md:mt-8 flex flex-col items-center gap-3" style={{ animation: 'fadeInUp 1s ease 2s both' }}>
+            <button onClick={() => setLetterOpen(true)}
               className="group relative inline-flex items-center gap-2 px-6 py-3 rounded-full transition-all duration-500 hover:scale-105 active:scale-95"
               style={{
                 background: 'linear-gradient(135deg, rgba(255,23,68,0.15), rgba(255,64,129,0.15))',
-                border: '1px solid rgba(255,23,68,0.25)',
-                backdropFilter: 'blur(10px)',
-              }}
-            >
-              <span className="text-xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-12">
-                💌
-              </span>
+                border: '1px solid rgba(255,23,68,0.25)', backdropFilter: 'blur(10px)',
+              }}>
+              <span className="text-xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-12">&#128140;</span>
               <span className="text-rose-300/80 text-sm tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
                 Abrir Carta
               </span>
               <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
-                style={{ boxShadow: '0 0 30px rgba(255,23,68,0.2), inset 0 0 30px rgba(255,23,68,0.05)' }}
-              />
+                style={{ boxShadow: '0 0 30px rgba(255,23,68,0.2), inset 0 0 30px rgba(255,23,68,0.05)' }} />
             </button>
+            <p className="text-rose-500/25 text-[9px] md:text-[10px] tracking-widest uppercase">
+              doble clic para fuegos artificiales
+            </p>
           </div>
         </div>
 
         {/* Bottom hint */}
-        <div
-          className="absolute bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 text-center"
-          style={{ animation: 'fadeInUp 1s ease 2.5s both' }}
-        >
+        <div className="absolute bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 text-center"
+          style={{ animation: 'fadeInUp 1s ease 2.5s both' }}>
           <div className="flex items-center gap-3 justify-center mb-2">
             <div className="h-px w-12 bg-gradient-to-r from-transparent to-rose-500/20" />
             <p className="text-rose-400/30 text-[10px] md:text-xs tracking-[0.2em] uppercase">
@@ -840,81 +1048,33 @@ export default function LovePage() {
             <div className="h-px w-12 bg-gradient-to-l from-transparent to-rose-500/20" />
           </div>
           <div className="flex justify-center gap-2">
-            {['♥', '♥', '♥'].map((h, i) => (
-              <span key={i} className="text-rose-500/20 text-xs" style={{
-                animation: `softPulse 2.5s ease-in-out infinite ${i * 0.4}s`,
-              }}>
-                {h}
-              </span>
+            {['&#9829;', '&#9829;', '&#9829;'].map((h, i) => (
+              <span key={i} className="text-rose-500/20 text-xs" dangerouslySetInnerHTML={{ __html: h }}
+                style={{ animation: `softPulse 2.5s ease-in-out infinite ${i * 0.4}s` }} />
             ))}
           </div>
         </div>
       </div>
 
-      {/* Love Letter Modal */}
-      <LoveLetterModal open={letterOpen} onClose={() => setLetterOpen(false)} />
+      <LoveLetterModal open={letterOpen} onClose={() => setLetterOpen(false)} onOpen={handleLetterOpen} />
 
-      {/* ── Global Animations ── */}
       <style jsx global>{`
-        @keyframes gradientShift {
-          0% { background-position: 0% 50%; }
-          50% { background-position: 100% 50%; }
-          100% { background-position: 0% 50%; }
-        }
-        @keyframes textFloat {
-          0%, 100% { transform: translateY(0); }
-          50% { transform: translateY(-6px); }
-        }
-        @keyframes heartBeat {
-          0%, 100% { transform: scale(1); }
-          14% { transform: scale(1.25); }
-          28% { transform: scale(1); }
-          42% { transform: scale(1.15); }
-          56% { transform: scale(1); }
-        }
-        @keyframes fadeInUp {
-          from { opacity: 0; transform: translateY(20px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes fadeInDown {
-          from { opacity: 0; transform: translateY(-15px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes ambientGlow {
-          0% { opacity: 0.6; transform: scale(0.9); }
-          100% { opacity: 1; transform: scale(1.1); }
-        }
-        @keyframes softPulse {
-          0%, 100% { opacity: 0.2; transform: scale(1); }
-          50% { opacity: 0.5; transform: scale(1.15); }
-        }
-        @keyframes quoteFadeIn {
-          0% { opacity: 0; transform: translateY(8px); }
-          100% { opacity: 1; transform: translateY(0); }
-        }
+        @keyframes gradientShift { 0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%} }
+        @keyframes textFloat { 0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)} }
+        @keyframes heartBeat { 0%,100%{transform:scale(1)}14%{transform:scale(1.25)}28%{transform:scale(1)}42%{transform:scale(1.15)}56%{transform:scale(1)} }
+        @keyframes fadeInUp { from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)} }
+        @keyframes fadeInDown { from{opacity:0;transform:translateY(-15px)}to{opacity:1;transform:translateY(0)} }
+        @keyframes ambientGlow { 0%{opacity:0.6;transform:scale(0.9)}100%{opacity:1;transform:scale(1.1)} }
+        @keyframes softPulse { 0%,100%{opacity:0.2;transform:scale(1)}50%{opacity:0.5;transform:scale(1.15)} }
+        @keyframes quoteFadeIn { 0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)} }
         @keyframes floatUpCSS {
-          0% {
-            transform: translateY(0) translateX(0) rotate(0deg) scale(0.5);
-            opacity: 0;
-          }
-          5% { opacity: 0.5; }
-          50% {
-            transform: translateY(-50vh) translateX(25px) rotate(180deg) scale(0.85);
-            opacity: 0.35;
-          }
-          95% { opacity: 0.05; }
-          100% {
-            transform: translateY(-110vh) translateX(-15px) rotate(360deg) scale(1);
-            opacity: 0;
-          }
+          0%{transform:translateY(0) translateX(0) rotate(0deg) scale(0.5);opacity:0}
+          5%{opacity:0.5}50%{transform:translateY(-50vh) translateX(25px) rotate(180deg) scale(0.85);opacity:0.35}
+          95%{opacity:0.05}100%{transform:translateY(-110vh) translateX(-15px) rotate(360deg) scale(1);opacity:0}
         }
-        .love-font {
-          font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
-        }
+        .love-font { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif; }
         @media (max-width: 640px) {
-          h1 {
-            filter: drop-shadow(0 0 12px rgba(255,23,68,0.4)) drop-shadow(0 0 25px rgba(255,64,129,0.2)) !important;
-          }
+          h1 { filter: drop-shadow(0 0 12px rgba(255,23,68,0.4)) drop-shadow(0 0 25px rgba(255,64,129,0.2)) !important; }
         }
         ::-webkit-scrollbar { width: 0; height: 0; }
       `}</style>
@@ -922,20 +1082,19 @@ export default function LovePage() {
   );
 }
 
-/* ──────────────── Floating Heart (CSS) ──────────────── */
+/* ═══════════════════════════════════════════
+   Floating Heart (CSS)
+   ═══════════════════════════════════════════ */
 function FloatingHeart({ delay, left, size }: { delay: number; left: string; size: string }) {
-  const hearts = ['💕', '💗', '💖', '♥', '💘', '🩷'];
-  const heart = hearts[Math.floor(delay * 2) % hearts.length];
+  const hearts = ['&#128149;', '&#128151;', '&#128152;', '&#9829;', '&#128158;', '&#129507;'];
+  const idx = Math.floor(delay * 2) % hearts.length;
   return (
-    <div
-      className="fixed z-[4] pointer-events-none"
-      style={{
-        left, bottom: '-40px', fontSize: '1.2rem',
-        animation: `floatUpCSS ${10 + delay * 1.8}s ease-in-out infinite`,
-        animationDelay: `${delay}s`, opacity: 0,
-      }}
-    >
-      <span className={size}>{heart}</span>
+    <div className="fixed z-[4] pointer-events-none" style={{
+      left, bottom: '-40px', fontSize: '1.2rem',
+      animation: `floatUpCSS ${10 + delay * 1.8}s ease-in-out infinite`,
+      animationDelay: `${delay}s`, opacity: 0,
+    }}>
+      <span className={size} dangerouslySetInnerHTML={{ __html: hearts[idx] }} />
     </div>
   );
 }
