@@ -55,6 +55,11 @@ interface RibbonPoint {
   x: number; y: number; age: number;
 }
 
+interface Mote {
+  x: number; y: number; size: number; opacity: number;
+  speedX: number; speedY: number; phase: number; speed: number;
+}
+
 /* ═══════════════════════════════════════════
    Constants
    ═══════════════════════════════════════════ */
@@ -92,6 +97,38 @@ const LOVE_QUOTES = [
 
 // The day love began
 const LOVE_START_DATE = new Date('2024-01-01');
+
+/* ═══════════════════════════════════════════
+   Time-of-Day Color System
+   ═══════════════════════════════════════════ */
+interface TimeTheme {
+  bgCenter: string; bgEdge: string;
+  auroraColors: string[]; glowColor: string; starTint: string;
+}
+
+function getTimeTheme(): TimeTheme {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 8) return { // Dawn
+    bgCenter: '#1a0e12', bgEdge: '#0a0306',
+    auroraColors: ['rgba(255,140,100,0.06)', 'rgba(255,180,130,0.04)', 'rgba(200,100,150,0.05)'],
+    glowColor: 'rgba(255,140,100,0.08)', starTint: '#ffdcc8',
+  };
+  if (h >= 8 && h < 17) return { // Day
+    bgCenter: '#120810', bgEdge: '#08020a',
+    auroraColors: ['rgba(255,23,68,0.06)', 'rgba(255,64,129,0.05)', 'rgba(180,80,160,0.04)'],
+    glowColor: 'rgba(255,23,68,0.08)', starTint: '#ffd1dc',
+  };
+  if (h >= 17 && h < 20) return { // Sunset
+    bgCenter: '#1a0a08', bgEdge: '#0a0305',
+    auroraColors: ['rgba(255,100,50,0.07)', 'rgba(255,150,80,0.05)', 'rgba(200,60,120,0.06)'],
+    glowColor: 'rgba(255,120,60,0.1)', starTint: '#ffe0c8',
+  };
+  return { // Night (20-5)
+    bgCenter: '#150810', bgEdge: '#08020a',
+    auroraColors: ['rgba(255,23,68,0.08)', 'rgba(255,64,129,0.06)', 'rgba(150,50,200,0.05)'],
+    glowColor: 'rgba(255,23,68,0.08)', starTint: '#ffd1dc',
+  };
+}
 
 /* ═══════════════════════════════════════════
    Canvas Drawing Helpers
@@ -326,6 +363,13 @@ function HeartbeatLine() {
   return (
     <div className="w-full max-w-xs mx-auto">
       <svg viewBox="0 0 200 40" className="w-full h-5 md:h-6" preserveAspectRatio="none">
+        {/* Glow layer */}
+        <path d="M0,20 L40,20 L50,20 L55,5 L60,35 L65,10 L70,30 L75,20 L85,20 L90,20 L95,8 L100,32 L105,12 L110,28 L115,20 L125,20 L140,20 L145,20 L150,5 L155,35 L160,10 L165,30 L170,20 L200,20"
+          fill="none" stroke="url(#hbGlow)" strokeWidth="4"
+          strokeLinecap="round" strokeLinejoin="round" opacity="0.4"
+          strokeDasharray="300" strokeDashoffset="300"
+          style={{ animation: 'drawHB 2.5s ease-in-out infinite' }} />
+        {/* Main line */}
         <path d="M0,20 L40,20 L50,20 L55,5 L60,35 L65,10 L70,30 L75,20 L85,20 L90,20 L95,8 L100,32 L105,12 L110,28 L115,20 L125,20 L140,20 L145,20 L150,5 L155,35 L160,10 L165,30 L170,20 L200,20"
           fill="none" stroke="url(#hbGrad)" strokeWidth="1.5"
           strokeLinecap="round" strokeLinejoin="round"
@@ -337,6 +381,11 @@ function HeartbeatLine() {
             <stop offset="30%" stopColor="#ff4081" stopOpacity="0.8" />
             <stop offset="50%" stopColor="#ff80ab" stopOpacity="1" />
             <stop offset="70%" stopColor="#ff4081" stopOpacity="0.8" />
+            <stop offset="100%" stopColor="#ff1744" stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id="hbGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#ff1744" stopOpacity="0" />
+            <stop offset="50%" stopColor="#ff4081" stopOpacity="1" />
             <stop offset="100%" stopColor="#ff1744" stopOpacity="0" />
           </linearGradient>
         </defs>
@@ -574,11 +623,29 @@ export default function LovePage() {
   const [showContent, setShowContent] = useState(false);
   const [showQuote, setShowQuote] = useState(false);
   const [showMilena, setShowMilena] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [timeLabel, setTimeLabel] = useState('');
   const { settings, setSettings } = useSettings();
   const settingsRef = useRef(settings);
   useEffect(() => { settingsRef.current = settings; }, [settings]);
   const parallaxRef = useRef({ x: 0, y: 0 });
   const contentRef = useRef<HTMLDivElement>(null);
+  const motesRef = useRef<Mote[]>([]);
+
+  // Time-of-day label updater
+  useEffect(() => {
+    const update = () => {
+      const h = new Date().getHours();
+      if (h >= 5 && h < 8) setTimeLabel('Amanecer');
+      else if (h >= 8 && h < 12) setTimeLabel('Buenos d\u00edas');
+      else if (h >= 12 && h < 18) setTimeLabel('Buenas tardes');
+      else if (h >= 18 && h < 21) setTimeLabel('Atardecer');
+      else setTimeLabel('Buena noche');
+    };
+    update();
+    const id = setInterval(update, 60000);
+    return () => clearInterval(id);
+  }, []);
 
   // Confetti burst callback
   const triggerConfetti = useCallback((cx: number, cy: number) => {
@@ -721,6 +788,20 @@ export default function LovePage() {
       if ('x' in p) { p.y = Math.random() * H(); p.life = Math.random() * p.maxLife; petalsRef.current.push(p); }
     }
 
+    // Initialize motes (floating dust near center)
+    for (let i = 0; i < 30; i++) {
+      motesRef.current.push({
+        x: W() * 0.2 + Math.random() * W() * 0.6,
+        y: H() * 0.15 + Math.random() * H() * 0.5,
+        size: 0.5 + Math.random() * 1.2,
+        opacity: 0.1 + Math.random() * 0.2,
+        speedX: (Math.random() - 0.5) * 0.15,
+        speedY: -0.1 - Math.random() * 0.2,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.005 + Math.random() * 0.01,
+      });
+    }
+
     // ── Event Handlers ──
     const handleMouseMove = (e: MouseEvent) => {
       const m = mouseRef.current;
@@ -802,10 +883,11 @@ export default function LovePage() {
 
       ctx.clearRect(0, 0, w, h);
 
-      // Background gradient
+      // Background gradient (time-aware)
+      const theme = getTimeTheme();
       const bg = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
-      bg.addColorStop(0, '#150810');
-      bg.addColorStop(1, '#08020a');
+      bg.addColorStop(0, theme.bgCenter);
+      bg.addColorStop(1, theme.bgEdge);
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
 
@@ -816,7 +898,7 @@ export default function LovePage() {
         const twinkle = Math.sin(frame * star.twinkleSpeed + star.twinkleOffset);
         const opacity = star.baseOpacity * (0.5 + twinkle * 0.5);
         ctx.globalAlpha = opacity;
-        ctx.fillStyle = '#ffd1dc';
+        ctx.fillStyle = theme.starTint;
         ctx.beginPath();
         ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
         ctx.fill();
@@ -887,11 +969,10 @@ export default function LovePage() {
           ctx.lineTo(0, yBase + 80);
           ctx.closePath();
           const aGrad = ctx.createLinearGradient(0, yBase - amplitude, 0, yBase + 80);
-          const colors = [
-            ['rgba(255,23,68,0.3)', 'rgba(255,64,129,0.1)', 'transparent'],
-            ['rgba(100,255,150,0.2)', 'rgba(0,200,150,0.08)', 'transparent'],
-            ['rgba(150,100,255,0.2)', 'rgba(200,80,255,0.06)', 'transparent'],
-          ];
+          const colors = theme.auroraColors.map((c, ci) => {
+            const a = parseFloat(c.match(/[\d.]+(?=\))/)?.[0] || '0.1');
+            return [c, c.replace(/[\d.]+\)$/, String(a * 0.3)), 'transparent'];
+          });
           const c = colors[wave];
           aGrad.addColorStop(0, c[0]);
           aGrad.addColorStop(0.5, c[1]);
@@ -1089,6 +1170,22 @@ export default function LovePage() {
       }
       ctx.restore();
 
+      // ── Floating Motes (dust particles) ──
+      motesRef.current.forEach(mote => {
+        mote.phase += mote.speed;
+        mote.x += mote.speedX + Math.sin(mote.phase) * 0.2;
+        mote.y += mote.speedY;
+        mote.opacity = 0.15 + Math.sin(mote.phase * 1.5) * 0.1;
+        if (mote.y < -10) { mote.y = h + 10; mote.x = w * 0.2 + Math.random() * w * 0.6; }
+        if (mote.x < -10 || mote.x > w + 10) mote.speedX *= -1;
+        ctx.globalAlpha = mote.opacity;
+        ctx.fillStyle = '#ffd1dc';
+        ctx.beginPath();
+        ctx.arc(mote.x, mote.y, mote.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+
       // ── Parallax DOM update (throttled) ──
       if (frame % 3 === 0 && contentRef.current) {
         const p = parallaxRef.current;
@@ -1129,13 +1226,39 @@ export default function LovePage() {
 
   const isTouchDevice = typeof window !== 'undefined' && 'ontouchstart' in window;
 
-  // Keyboard shortcuts
+  const handleLetterOpen = useCallback(() => {
+    // Burst confetti from center-top of screen
+    const cx = window.innerWidth / 2;
+    const cy = window.innerHeight / 2;
+    triggerConfetti(cx, cy);
+  }, [triggerConfetti]);
+
+  // Screenshot download
+  const handleDownload = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = 'i-love-milena.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }, []);
+
+  // Fullscreen toggle
+  const toggleFullscreen = useCallback(() => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => {});
+    } else {
+      document.exitFullscreen().then(() => setIsFullscreen(false)).catch(() => {});
+    }
+  }, []);
+
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
       if (e.key === 'l' || e.key === 'L') { setLetterOpen((o) => !o); e.preventDefault(); }
       if (e.key === 'g' || e.key === 'G') { setGalleryOpen((o) => !o); e.preventDefault(); }
       if (e.key === 's' || e.key === 'S') { setSettingsOpen((o) => !o); e.preventDefault(); }
+      if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); e.preventDefault(); }
       if (e.key === 'Escape') { setLetterOpen(false); setGalleryOpen(false); setSettingsOpen(false); }
       if (e.key === ' ') {
         e.preventDefault();
@@ -1152,23 +1275,12 @@ export default function LovePage() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [createHeart, createSparkle]);
+  }, [createHeart, createSparkle, toggleFullscreen]);
 
-  const handleLetterOpen = useCallback(() => {
-    // Burst confetti from center-top of screen
-    const cx = window.innerWidth / 2;
-    const cy = window.innerHeight / 2;
-    triggerConfetti(cx, cy);
-  }, [triggerConfetti]);
-
-  // Screenshot download
-  const handleDownload = useCallback(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const link = document.createElement('a');
-    link.download = 'i-love-milena.png';
-    link.href = canvas.toDataURL('image/png');
-    link.click();
+  useEffect(() => {
+    const handler = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', handler);
+    return () => document.removeEventListener('fullscreenchange', handler);
   }, []);
 
   return (
@@ -1203,7 +1315,7 @@ export default function LovePage() {
       <SoundToggle />
 
       {/* Top-right control cluster */}
-      <div className="absolute top-4 right-4 z-20 flex items-center gap-2">
+      <div className={`absolute top-4 right-4 z-20 flex items-center gap-2 transition-opacity duration-500 ${isFullscreen ? 'opacity-0 pointer-events-none' : ''}`}>
         {/* Settings Button */}
         <button onClick={() => setSettingsOpen(true)} aria-label="Ajustes"
           className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
@@ -1220,7 +1332,7 @@ export default function LovePage() {
       </div>
 
       {/* Top-left control cluster */}
-      <div className="absolute top-4 left-4 z-20 flex items-center gap-2">
+      <div className={`absolute top-4 left-4 z-20 flex items-center gap-2 transition-opacity duration-500 ${isFullscreen ? 'opacity-0 pointer-events-none' : ''}`}>
         {/* Download Button */}
         <button onClick={handleDownload} aria-label="Descargar captura"
           className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
@@ -1232,6 +1344,19 @@ export default function LovePage() {
           <span className="text-sm">&#128247;</span>
           <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/30 text-[7px] tracking-wider uppercase whitespace-nowrap transition-colors love-font pointer-events-none">
             Captura
+          </span>
+        </button>
+        {/* Fullscreen Button */}
+        <button onClick={toggleFullscreen} aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+          className="w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
+          style={{
+            background: 'rgba(255,23,68,0.06)',
+            border: '1px solid rgba(255,23,68,0.1)',
+            backdropFilter: 'blur(8px)',
+          }}>
+          <span className="text-sm">{isFullscreen ? '\u29C9' : '\u26F6'}</span>
+          <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/30 text-[7px] tracking-wider uppercase whitespace-nowrap transition-colors love-font pointer-events-none">
+            {isFullscreen ? 'Salir' : 'Inmersi\u00f3n'}
           </span>
         </button>
       </div>
@@ -1284,6 +1409,9 @@ export default function LovePage() {
               <p className="text-rose-300/60 text-[10px] md:text-xs tracking-[0.35em] uppercase font-light love-font">
                 para ti, siempre
               </p>
+              {timeLabel && (
+                <span className="text-rose-400/20 text-[8px] tracking-[0.2em] uppercase ml-3">{timeLabel}</span>
+              )}
               <span className="text-2xl md:text-3xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite 0.3s' }}>&#10084;&#65039;</span>
               <div className="h-px w-6 md:w-10 bg-gradient-to-l from-transparent to-rose-400/20" />
             </div>
@@ -1373,7 +1501,7 @@ export default function LovePage() {
               <div className="h-px w-8 md:w-16 bg-gradient-to-l from-transparent to-rose-500/15" />
             </div>
             <p className="text-rose-500/20 text-[8px] md:text-[9px] tracking-[0.2em] uppercase">
-              L: carta &middot; G: galer&#237;a &middot; S: ajustes &middot; Q: quiz &middot; espacio: corazones &middot; doble clic: fuegos
+              L: carta &middot; G: galer&#237;a &middot; S: ajustes &middot; F: inmersi&#243;n &middot; Q: quiz &middot; espacio: corazones &middot; doble clic: fuegos
             </p>
           </div>
         </div>
@@ -1428,6 +1556,8 @@ export default function LovePage() {
           95%{opacity:0.05}100%{transform:translateY(-110vh) translateX(-15px) rotate(360deg) scale(1);opacity:0}
         }
         .love-font { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif; }
+        .milena-char { transition: filter 0.3s ease, transform 0.3s ease; }
+        .milena-char:hover { filter: drop-shadow(0 0 12px rgba(255,100,150,0.8)) drop-shadow(0 0 25px rgba(255,23,68,0.6)); transform: translateY(-3px) scale(1.08) !important; }
         @media (max-width: 640px) {
           h1 { filter: drop-shadow(0 0 12px rgba(255,23,68,0.4)) drop-shadow(0 0 25px rgba(255,64,129,0.2)) !important; }
         }
@@ -1487,6 +1617,9 @@ function MagneticButton({ children, onClick, style, className = '' }: {
       onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave}
       className={`group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-500 active:scale-95 ${className}`}
       style={{ ...style, willChange: 'transform' }}>
+      {/* Inner glow ring on hover */}
+      <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-700"
+        style={{ boxShadow: 'inset 0 0 15px rgba(255,23,68,0.15)' }} />
       {children}
     </button>
   );
@@ -1508,7 +1641,8 @@ function CharReveal({ text, visible, baseStyle, delay = 0, stagger = 60 }: {
       margin: baseStyle.marginTop ? `${baseStyle.marginTop} 0 0 0` : undefined,
     }}>
       {chars.map((char, i) => (
-        <span key={i} aria-hidden="true" style={{
+        <span key={i} aria-hidden="true" className="milena-char"
+          style={{
           display: 'inline-block',
           opacity: visible ? 1 : 0,
           transform: visible ? 'translateY(0) scale(1)' : 'translateY(25px) scale(0.8)',
@@ -1521,6 +1655,7 @@ function CharReveal({ text, visible, baseStyle, delay = 0, stagger = 60 }: {
           color: 'transparent',
           animation: baseStyle.animation,
           filter: baseStyle.filter,
+          cursor: 'default',
         }}>
           {char === ' ' ? '\u00A0' : char}
         </span>

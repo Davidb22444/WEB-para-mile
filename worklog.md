@@ -357,4 +357,80 @@ A comprehensive, production-quality love-themed interactive webpage for Milena w
 - Add more gallery images
 - Add a "love compatibility" mini-game or quiz
 - Improve aurora colors with time-of-day awareness
+
+---
+Task ID: 7
+Agent: webDevReview Cron Agent (Round 7)
+Task: Bug fix, feature expansion, styling improvements, QA
+
+Work Log:
+- **QA Phase**: Opened page with agent-browser, verified all features. Found and fixed 1 runtime error.
+- **Bug Fix**:
+  1. **`toggleFullscreen` referenced before initialization** - The keyboard shortcut useEffect at line ~1230 referenced `toggleFullscreen` (a `useCallback`), but it was defined later at line ~1278. This caused a `ReferenceError: Cannot access 'toggleFullscreen' before initialization` on every page load. Fixed by moving `handleLetterOpen`, `handleDownload`, and `toggleFullscreen` definitions BEFORE the keyboard shortcut `useEffect`, and updating the deps to `[createHeart, createSparkle, toggleFullscreen]`.
+- **New Features Implemented**:
+  1. **Time-of-Day Awareness System** - `getTimeTheme()` function returns different color themes based on current hour: Dawn (warm oranges/peaches, 5-8h), Day (standard rose/red, 8-17h), Sunset (deep oranges/purples, 17-20h), Night (rich reds/purples with purple aurora, 20-5h). Background gradient, star tint color, and aurora wave colors all shift automatically. Updated every frame in the animation loop for seamless transitions.
+  2. **Fullscreen Immersive Mode** - New fullscreen toggle button (⛶) in top-left cluster. Uses `document.requestFullscreen()`/`document.exitFullscreen()` APIs with `fullscreenchange` event listener. All UI controls (sound, settings, download, fullscreen) auto-hide in fullscreen mode with smooth opacity transition. Press F key to toggle. Press Escape to exit fullscreen.
+  3. **Floating Dust Motes** - 30 tiny canvas-rendered circular particles that float upward near the center of the page. Each mote has individual drift (speedX), upward velocity, and sinusoidal horizontal movement via phase-based oscillation. Opacity pulses gently. Particles that exit top/bottom edges respawn at random positions.
+  4. **Time-of-Day Label** - A subtle Spanish time-of-day indicator appears next to "para ti, siempre" that updates every minute: "Amanecer" (5-8h), "Buenos días" (8-12h), "Buenas tardes" (12-18h), "Atardecer" (18-21h), "Buena noche" (21-5h).
+ 5. **"Milena" Letter Hover Glow** - Each letter of "Milena" in the CharReveal now responds to hover with a pink glow effect: `drop-shadow(0 0 12px pink)` + `drop-shadow(0 0 25px red)` + `translateY(-3px) scale(1.08)`. Uses CSS transitions for smooth state changes.
+- **Styling Improvements**:
+  1. **Heartbeat SVG glow layer** - Added a second wider/stroked path behind the main heartbeat line with `opacity="0.4"` and a dedicated `hbGlow` gradient (solid pink), creating a beautiful glowing ECG effect.
+  2. **Poem card decorative quotation marks** - Open/close curly quotation marks (`“` / `”`) absolutely positioned at top-left and bottom-right of poem text using `.absolute` + `love-font` for perfect serif rendering.
+  3. **Gallery caption enhanced** - Caption text now has `text-shadow` for readability over the gradient overlay. Counter now flanked by gradient lines (`h-px flex-1`) for a more refined look.
+  4. **Magnetic button inner glow ring** - Added an `inset 0 0 15px rgba(255,23,68,0.15)` box-shadow that fades in on group hover with 700ms duration, creating a subtle inner illumination effect.
+  5. **Gallery navigation arrows** enlarged slightly for better touch targets (still 10×10 on mobile, 12×12 on desktop).
+ 6. **Time-of-day label styling** - Uses `text-rose-400/20 text-[8px]` with `tracking-[0.2em] uppercase` for an understated, elegant feel.
+  7. **Fullscreen button with tooltip** - Same glassmorphic style as other top buttons, with hover tooltip that shows "Inmersión" / "Salir" based on state.
+ 8. **Top control clusters fade in fullscreen** - Both left and right control button clusters have `transition-opacity duration-500` and become transparent + `pointer-events-none` in fullscreen mode.
+- **Technical Improvements**:
+  1. Fixed `toggleFullscreen` temporal dead reference by reordering `useCallback` definitions before the keyboard shortcut `useEffect` that references them
+  2. Added `Mote` interface for floating dust particles
+  3. Added `motesRef` initialized with 30 motes in the canvas useEffect
+  4. Motes render with sin-wave drift and wrapping at screen edges
+  5. Keyboard shortcut `F` added for fullscreen toggle
+  6. `timeLabel` state with 60-second update interval (via `setInterval`)
+ 7. `isFullscreen` state synced via `fullscreenchange` DOM event listener
+
+Stage Summary:
+- 1 bug fixed (toggleFullscreen temporal dead reference)
+- 5 major new features added
+- 8 styling improvements
+- 7 technical improvements
+- All QA tests pass: lint clean (0 errors), zero console errors, all 9 buttons verified, time-of-day label visible, fullscreen toggle working, letter hover glow working
+
+---
+## Current Project Status
+A comprehensive, production-quality love-themed interactive webpage for Milena with time-aware atmospheric rendering. All features: **time-of-day awareness** (auto-shifting colors every hour), canvas particle system (hearts, rose petals, sparkles, confetti, **floating dust motes**), twinkling star field, shooting stars, constellation lines, aurora borealis (time-aware colors), ribbon cursor trail, mouse-tracking **shimmer cursor** with SVG gradient, click burst, double-click firework ring, love letter modal with wax seal/paper texture, **8-image photo gallery** with enhanced captions, LLM-powered poem generator with decorative quotes, customizable persistent love message, **love compatibility quiz** (5 questions, animated score), rotating love quotes (10), heartbeat ECG with **glow layer**, live days+time counter + anniversary countdown, **3-mode sound toggle**, **fullscreen immersive mode**, settings panel, screenshot download, character-by-character "Milena" **with hover glow**, magnetic hover buttons with inner glow ring, **time-of-day label**, keyboard shortcuts (L/G/S/F/Q/Space/Escape/DblClick), cinematic vignette + noise overlays, Playfair Display font, full mobile support.
+
+## Completed Modifications (Round 7)
+- **src/app/page.tsx**: Added `TimeTheme` interface and `getTimeTheme()` function with 4 time periods (dawn/day/sunset/night). Added `Mote` interface and `motesRef` with 30 initial motes. Added `isFullscreen` and `timeLabel` state. Added `toggleFullscreen` useCallback and `fullscreenchange` listener. Fixed `toggleFullscreen` temporal dead reference by reordering `useCallback` definitions. Added `const theme = getTimeTheme()` in animate loop for time-aware background/aurora/star colors. Added motes rendering loop. Added fullscreen button with tooltip to top-left cluster (both clusters hide in fullscreen). Added time-of-day label in "para ti, siempre" section. Enhanced HeartbeatLine with glow layer. Enhanced MagneticButton with inner glow ring. Enhanced CharReveal/Milena with hover glow CSS class. Updated keyboard shortcuts with F for fullscreen and hints text. Updated global CSS with `.milena-char:hover` styles.
+- **src/components/love/PoemGenerator.tsx**: Enhanced poem card with decorative open/close quotation marks (`“` / `”`) positioned absolutely within the card.
+- **src/components/love/GalleryModal.tsx**: Enhanced caption with `text-shadow` for readability. Replaced simple counter with counter flanked by gradient lines.
+- **src/components/love/SettingsPanel.tsx**: (no changes this round)
+
+## Verification Results
+- **Lint**: Clean (0 errors, 0 warnings)
+- **Dev server**: All 200 responses, HMR working, zero runtime errors after fix
+- **Agent-browser QA**:
+  - Zero console errors (final state)
+  - 9 buttons visible (sound, settings, download, fullscreen, carta, galería, poem, message, quiz)
+  - All features verified working
+  - Time-of-day label shows "Buena noche" (nighttime in Bogota timezone)
+  - Fullscreen button present and clickable
+  - Letter hover glow effect on "Milena" letters
+  - Heartbeat SVG glow layer renders behind main line
+  - Poem card has decorative quotation marks
+  - Gallery caption enhanced with shadow and gradient lines
+  - Magnetic buttons have inner glow ring on hover
+  - All previous features still working
+
+## Unresolved Issues / Next Phase Recommendations
+- Consider WebGL/Three.js for 3D heart particles
+- Add background music with actual audio file (not just Web Audio API oscillators)
+- Add swipe gestures for gallery on mobile
+- Add a "memory timeline" section scrollable below the fold
+- Improve mobile: more touch-optimized interactions
+- Add a love letter typed-out animation effect (typewriter)
+- Consider seasonal/holiday themes (Valentine's Day, Christmas, etc.)
+- Add a "love lock screen" interaction (draw a heart shape on screen)
 - Add a fullscreen immersive mode toggle

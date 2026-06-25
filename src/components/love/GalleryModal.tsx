@@ -73,10 +73,14 @@ export function GalleryModal({ open, onClose }: { open: boolean; onClose: () => 
             <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-black/80 to-transparent" />
             {/* Caption */}
             <div className="absolute bottom-0 left-0 right-0 p-6">
-              <p className="text-white/90 text-lg md:text-xl font-light love-font tracking-wide">{img.caption}</p>
-              <p className="text-white/40 text-xs mt-1 tracking-widest uppercase">
-                {idx + 1} / {GALLERY_IMAGES.length}
-              </p>
+              <p className="text-white/90 text-lg md:text-xl font-light love-font tracking-wide" style={{ textShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>{img.caption}</p>
+              <div className="flex items-center gap-3 mt-2">
+                <div className="h-px flex-1 bg-gradient-to-r from-transparent to-white/20" />
+                <p className="text-white/40 text-[10px] tracking-[0.25em] uppercase">
+                  {idx + 1} / {GALLERY_IMAGES.length}
+                </p>
+                <div className="h-px flex-1 bg-gradient-to-l from-transparent to-white/20" />
+              </div>
             </div>
           </div>
         </div>

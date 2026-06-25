@@ -61,10 +61,13 @@ export function PoemGenerator() {
             <div className="absolute -top-3 left-1/2 -translate-x-1/2 text-rose-400/20 text-[9px] tracking-[0.3em] uppercase love-font">
               {poem.style}
             </div>
-            <div className="pt-2 pb-1 px-4 rounded-xl" style={{
+            <div className="pt-3 pb-1.5 px-5 rounded-xl relative" style={{
               background: 'linear-gradient(160deg, rgba(255,23,68,0.04), rgba(255,64,129,0.03), transparent)',
               border: '1px solid rgba(255,23,68,0.06)',
             }}>
+              {/* Decorative quotation marks */}
+              <span className="absolute top-2 left-3 text-rose-500/10 text-2xl leading-none love-font select-none">&ldquo;</span>
+              <span className="absolute bottom-1 right-3 text-rose-500/10 text-2xl leading-none love-font select-none">&rdquo;</span>
               <p className="text-rose-200/45 text-xs md:text-sm leading-relaxed italic love-font whitespace-pre-line">
                 {poem.poem}
               </p>
