@@ -1,8 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useCallback, useState } from 'react';
+import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
 import { GalleryModal } from '@/components/love/GalleryModal';
 import { MessageEditor } from '@/components/love/MessageEditor';
+import { PoemGenerator } from '@/components/love/PoemGenerator';
+import { SettingsPanel, useSettings } from '@/components/love/SettingsPanel';
 
 /* ═══════════════════════════════════════════
    Types
@@ -46,6 +48,10 @@ interface Confetti {
 interface BackgroundOrb {
   x: number; y: number; radius: number; color: string;
   vx: number; vy: number; opacity: number; pulse: number;
+}
+
+interface RibbonPoint {
+  x: number; y: number; age: number;
 }
 
 /* ═══════════════════════════════════════════
@@ -196,6 +202,16 @@ function LoveLetterModal({ open, onClose, onOpen }: {
       prevOpen.current = false;
     }
   }, [open, onOpen]);
+
+  // Escape key to close
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -475,12 +491,17 @@ export default function LovePage() {
   const shootingStarsRef = useRef<ShootingStar[]>([]);
   const animFrameRef = useRef<number>(0);
   const glowRef = useRef(0);
+  const auroraPhaseRef = useRef(Math.random() * Math.PI * 2);
+  const ribbonRef = useRef<RibbonPoint[]>([]);
   const [mounted, setMounted] = useState(false);
   const [letterOpen, setLetterOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [quoteIdx, setQuoteIdx] = useState(0);
   const [showContent, setShowContent] = useState(false);
   const [showQuote, setShowQuote] = useState(false);
+  const [showMilena, setShowMilena] = useState(false);
+  const { settings, setSettings } = useSettings();
 
   // Confetti burst callback
   const triggerConfetti = useCallback((cx: number, cy: number) => {
@@ -567,6 +588,7 @@ export default function LovePage() {
     setMounted(true);
     const t1 = setTimeout(() => setShowContent(true), 300);
     const t2 = setTimeout(() => setShowQuote(true), 1500);
+    const tMilena = setTimeout(() => setShowMilena(true), 800);
 
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -629,12 +651,14 @@ export default function LovePage() {
       m.x = e.clientX; m.y = e.clientY;
       m.speed = Math.sqrt((m.x - m.prevX) ** 2 + (m.y - m.prevY) ** 2);
       if (cursorRef.current) cursorRef.current.style.transform = `translate(${m.x - 12}px, ${m.y - 12}px)`;
-      const trailCount = Math.min(Math.floor(m.speed / 10) + 1, 4);
+      ribbonRef.current.push({ x: m.x, y: m.y, age: 0 });
+      if (ribbonRef.current.length > 30) ribbonRef.current.shift();
+      const trailCount = Math.min(Math.floor(m.speed / 10 * (settings.trailIntensity / 50)) + 1, 6);
       for (let i = 0; i < trailCount; i++) {
         const h = createHeart('trail', m.x + (Math.random() - 0.5) * 25, m.y + (Math.random() - 0.5) * 25);
         if ('x' in h) heartsRef.current.push(h);
       }
-      const sparkleCount = Math.min(Math.floor(m.speed / 6) + 1, 6);
+      const sparkleCount = Math.min(Math.floor(m.speed / 6 * (settings.trailIntensity / 50)) + 1, 8);
       for (let i = 0; i < sparkleCount; i++) {
         sparklesRef.current.push(createSparkle(m.x + (Math.random() - 0.5) * 35, m.y + (Math.random() - 0.5) * 35));
       }
@@ -717,7 +741,8 @@ export default function LovePage() {
       ctx.globalAlpha = 1;
 
       // ── Shooting Stars ──
-      if (frame % 300 === 150 && Math.random() < 0.5) {
+      const ssFreq = Math.max(100, Math.floor(400 - settings.shootingStarFreq * 3));
+      if (frame % ssFreq === Math.floor(ssFreq / 2) && Math.random() < 0.6) {
         shootingStarsRef.current.push({
           x: Math.random() * w * 0.8, y: Math.random() * h * 0.3,
           speedX: 4 + Math.random() * 4, speedY: 2 + Math.random() * 2,
@@ -754,6 +779,46 @@ export default function LovePage() {
         return true;
       });
 
+      // ── Aurora Borealis ──
+      const auroraI = settings.auroraIntensity / 100;
+      if (auroraI > 0.05) {
+        auroraPhaseRef.current += 0.003;
+        const phase = auroraPhaseRef.current;
+        ctx.save();
+        ctx.globalAlpha = auroraI * 0.12;
+        ctx.globalCompositeOperation = 'screen';
+        // Multiple aurora waves
+        for (let wave = 0; wave < 3; wave++) {
+          const yBase = h * (0.15 + wave * 0.12);
+          const amplitude = 30 + wave * 15;
+          const freq = 0.003 + wave * 0.001;
+          const speed = phase + wave * 0.7;
+          ctx.beginPath();
+          ctx.moveTo(0, yBase);
+          for (let x = 0; x <= w; x += 4) {
+            const y = yBase + Math.sin(x * freq + speed) * amplitude
+              + Math.sin(x * freq * 2.3 + speed * 1.5) * amplitude * 0.3;
+            ctx.lineTo(x, y);
+          }
+          ctx.lineTo(w, yBase + 80);
+          ctx.lineTo(0, yBase + 80);
+          ctx.closePath();
+          const aGrad = ctx.createLinearGradient(0, yBase - amplitude, 0, yBase + 80);
+          const colors = [
+            ['rgba(255,23,68,0.3)', 'rgba(255,64,129,0.1)', 'transparent'],
+            ['rgba(100,255,150,0.2)', 'rgba(0,200,150,0.08)', 'transparent'],
+            ['rgba(150,100,255,0.2)', 'rgba(200,80,255,0.06)', 'transparent'],
+          ];
+          const c = colors[wave];
+          aGrad.addColorStop(0, c[0]);
+          aGrad.addColorStop(0.5, c[1]);
+          aGrad.addColorStop(1, c[2]);
+          ctx.fillStyle = aGrad;
+          ctx.fill();
+        }
+        ctx.restore();
+      }
+
       // ── Orbs ──
       orbsRef.current.forEach(orb => {
         orb.pulse += 0.008;
@@ -770,20 +835,62 @@ export default function LovePage() {
         ctx.fillStyle = g; ctx.fillRect(orb.x - r, orb.y - r, r * 2, r * 2);
       });
 
+      // ── Ribbon Trail ──
+      const ribbon = ribbonRef.current;
+      if (ribbon.length > 2) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        for (let i = 1; i < ribbon.length; i++) {
+          ribbon[i].age++;
+          const t = i / ribbon.length;
+          const alpha = t * 0.35 * (settings.trailIntensity / 50);
+          const width = t * 3 + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(ribbon[i - 1].x, ribbon[i - 1].y);
+          ctx.lineTo(ribbon[i].x, ribbon[i].y);
+          ctx.strokeStyle = `rgba(255,64,129,${alpha})`;
+          ctx.lineWidth = width;
+          ctx.stroke();
+        }
+        // Glow on ribbon
+        if (ribbon.length > 4) {
+          ctx.beginPath();
+          ctx.moveTo(ribbon[0].x, ribbon[0].y);
+          for (let i = 1; i < ribbon.length; i++) {
+            ctx.lineTo(ribbon[i].x, ribbon[i].y);
+          }
+          ctx.strokeStyle = `rgba(255,23,68,${0.08 * (settings.trailIntensity / 50)})`;
+          ctx.lineWidth = 8;
+          ctx.filter = 'blur(4px)';
+          ctx.stroke();
+          ctx.filter = 'none';
+        }
+        ctx.restore();
+      }
+
       // ── Mouse Glow ──
       const gi = glowRef.current;
-      const mg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 250);
-      mg.addColorStop(0, `rgba(255,23,68,${0.1 + gi * 0.12})`);
-      mg.addColorStop(0.4, `rgba(255,64,129,${0.05 + gi * 0.06})`);
-      mg.addColorStop(1, 'transparent');
-      ctx.fillStyle = mg; ctx.fillRect(m.x - 250, m.y - 250, 500, 500);
+      if (settings.cursorGlow) {
+        const mg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 250);
+        mg.addColorStop(0, `rgba(255,23,68,${0.1 + gi * 0.12})`);
+        mg.addColorStop(0.4, `rgba(255,64,129,${0.05 + gi * 0.06})`);
+        mg.addColorStop(1, 'transparent');
+        ctx.fillStyle = mg; ctx.fillRect(m.x - 250, m.y - 250, 500, 500);
+      }
 
       // ── Spawn ──
-      if (frame % 35 === 0 && heartsRef.current.filter(x => x.type === 'floating').length < 18) {
+      const densityMult = settings.particleDensity / 50;
+      const maxFloating = Math.floor(10 + densityMult * 10);
+      const maxPetals = Math.floor(6 + densityMult * 8);
+      const spawnRate = Math.max(15, Math.floor(50 / densityMult));
+      const petalRate = Math.max(20, Math.floor(60 / densityMult));
+
+      if (frame % spawnRate === 0 && heartsRef.current.filter(x => x.type === 'floating').length < maxFloating) {
         const h = createHeart('floating');
         if ('x' in h) heartsRef.current.push(h);
       }
-      if (frame % 50 === 0 && petalsRef.current.length < 12) {
+      if (frame % petalRate === 0 && petalsRef.current.length < maxPetals) {
         const p = createPetal();
         if ('x' in p) petalsRef.current.push(p);
       }
@@ -912,7 +1019,7 @@ export default function LovePage() {
     animate();
 
     return () => {
-      clearTimeout(t1); clearTimeout(t2);
+      clearTimeout(t1); clearTimeout(t2); clearTimeout(tMilena);
       window.removeEventListener('resize', resize);
       window.removeEventListener('mousemove', handleMouseMove);
       window.removeEventListener('click', handleClick);
@@ -939,6 +1046,8 @@ export default function LovePage() {
       if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
       if (e.key === 'l' || e.key === 'L') { setLetterOpen((o) => !o); e.preventDefault(); }
       if (e.key === 'g' || e.key === 'G') { setGalleryOpen((o) => !o); e.preventDefault(); }
+      if (e.key === 's' || e.key === 'S') { setSettingsOpen((o) => !o); e.preventDefault(); }
+      if (e.key === 'Escape') { setLetterOpen(false); setGalleryOpen(false); setSettingsOpen(false); }
       if (e.key === ' ') {
         e.preventDefault();
         const cx = window.innerWidth / 2;
@@ -963,6 +1072,16 @@ export default function LovePage() {
     triggerConfetti(cx, cy);
   }, [triggerConfetti]);
 
+  // Screenshot download
+  const handleDownload = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = 'i-love-milena.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }, []);
+
   return (
     <div className="relative min-h-screen w-full overflow-hidden bg-[#08020a] select-none">
       <canvas ref={canvasRef} className="absolute inset-0 z-0"
@@ -986,6 +1105,28 @@ export default function LovePage() {
 
       {/* Sound Toggle */}
       <SoundToggle />
+
+      {/* Settings Button */}
+      <button onClick={() => setSettingsOpen(true)} aria-label="Ajustes"
+        className="absolute top-4 right-16 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
+        style={{
+          background: 'rgba(255,23,68,0.06)',
+          border: '1px solid rgba(255,23,68,0.1)',
+          backdropFilter: 'blur(8px)',
+        }}>
+        <span className="text-sm">&#9881;</span>
+      </button>
+
+      {/* Download Button */}
+      <button onClick={handleDownload} aria-label="Descargar captura"
+        className="absolute top-4 left-4 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
+        style={{
+          background: 'rgba(255,23,68,0.06)',
+          border: '1px solid rgba(255,23,68,0.1)',
+          backdropFilter: 'blur(8px)',
+        }}>
+        <span className="text-sm">&#128247;</span>
+      </button>
 
       {/* Vignette */}
       <div className="pointer-events-none fixed inset-0 z-[2]"
@@ -1049,16 +1190,19 @@ export default function LovePage() {
               }}>I Love</h1>
 
             {/* Milena */}
-            <h1 className="text-6xl sm:text-7xl md:text-9xl lg:text-[11rem] font-black tracking-tight"
-              style={{
+            <CharReveal text="Milena" visible={showMilena}
+              baseStyle={{
                 fontFamily: "'Playfair Display', Georgia, serif",
                 background: 'linear-gradient(135deg, #ffffff 0%, #ffd1dc 20%, #ff80ab 40%, #ffd1dc 60%, #ffffff 80%, #ffd1dc 100%)',
                 backgroundSize: '300% 300%',
-                WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
-                animation: 'gradientShift 3.5s ease infinite, textFloat 3.5s ease-in-out infinite 0.4s',
+                WebkitBackgroundClip: 'text', backgroundClip: 'text',
+                animation: 'gradientShift 3.5s ease infinite',
                 filter: 'drop-shadow(0 0 35px rgba(255,23,68,0.5)) drop-shadow(0 0 70px rgba(255,64,129,0.3))',
                 marginTop: '-0.05em', lineHeight: 1,
-              }}>Milena</h1>
+                fontSize: 'clamp(3.5rem, 10vw, 11rem)',
+                fontWeight: 900, letterSpacing: '-0.02em',
+              }}
+              delay={800} stagger={70} />
 
             {/* Heartbeat */}
             <div className="mt-4 md:mt-6 mb-1">
@@ -1082,8 +1226,7 @@ export default function LovePage() {
           {/* Buttons row */}
           <div className="mt-6 md:mt-8 flex flex-col items-center gap-3" style={{ animation: 'fadeInUp 1s ease 2s both' }}>
             <div className="flex items-center gap-3">
-              <button onClick={() => setLetterOpen(true)}
-                className="group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-500 hover:scale-105 active:scale-95"
+              <MagneticButton onClick={() => setLetterOpen(true)}
                 style={{
                   background: 'linear-gradient(135deg, rgba(255,23,68,0.15), rgba(255,64,129,0.15))',
                   border: '1px solid rgba(255,23,68,0.25)', backdropFilter: 'blur(10px)',
@@ -1094,9 +1237,8 @@ export default function LovePage() {
                 </span>
                 <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                   style={{ boxShadow: '0 0 25px rgba(255,23,68,0.2), inset 0 0 25px rgba(255,23,68,0.05)' }} />
-              </button>
-              <button onClick={() => setGalleryOpen(true)}
-                className="group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-500 hover:scale-105 active:scale-95"
+              </MagneticButton>
+              <MagneticButton onClick={() => setGalleryOpen(true)}
                 style={{
                   background: 'linear-gradient(135deg, rgba(255,64,129,0.12), rgba(255,128,171,0.12))',
                   border: '1px solid rgba(255,64,129,0.2)', backdropFilter: 'blur(10px)',
@@ -1107,11 +1249,12 @@ export default function LovePage() {
                 </span>
                 <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                   style={{ boxShadow: '0 0 25px rgba(255,64,129,0.15), inset 0 0 25px rgba(255,64,129,0.05)' }} />
-              </button>
+              </MagneticButton>
             </div>
+            <PoemGenerator />
             <MessageEditor />
             <p className="text-rose-500/20 text-[8px] md:text-[9px] tracking-[0.2em] uppercase">
-              L: carta &middot; G: galer&#237;a &middot; espacio: corazones &middot; doble clic: fuegos
+              L: carta &middot; G: galer&#237;a &middot; S: ajustes &middot; espacio: corazones &middot; doble clic: fuegos
             </p>
           </div>
         </div>
@@ -1137,6 +1280,7 @@ export default function LovePage() {
 
       <LoveLetterModal open={letterOpen} onClose={() => setLetterOpen(false)} onOpen={handleLetterOpen} />
       <GalleryModal open={galleryOpen} onClose={() => setGalleryOpen(false)} />
+      <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} onChange={setSettings} />
 
       <style jsx global>{`
         @keyframes gradientShift { 0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%} }
@@ -1176,5 +1320,81 @@ function FloatingHeart({ delay, left, size }: { delay: number; left: string; siz
     }}>
       <span className={size} dangerouslySetInnerHTML={{ __html: hearts[idx] }} />
     </div>
+  );
+}
+
+/* ═══════════════════════════════════════════
+   Magnetic Button (attracts toward cursor)
+   ═══════════════════════════════════════════ */
+function MagneticButton({ children, onClick, style, className = '' }: {
+  children: React.ReactNode; onClick: () => void; style?: React.CSSProperties; className?: string;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  const posRef = useRef({ x: 0, y: 0 });
+
+  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+    const btn = ref.current;
+    if (!btn) return;
+    const rect = btn.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const dx = (e.clientX - cx) * 0.25;
+    const dy = (e.clientY - cy) * 0.25;
+    posRef.current = { x: dx, y: dy };
+    btn.style.transform = `translate(${dx}px, ${dy}px) scale(1.05)`;
+  }, []);
+
+  const handleMouseLeave = useCallback(() => {
+    const btn = ref.current;
+    if (!btn) return;
+    btn.style.transform = 'translate(0, 0) scale(1)';
+    posRef.current = { x: 0, y: 0 };
+  }, []);
+
+  return (
+    <button ref={ref} onClick={onClick}
+      onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave}
+      className={`group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-500 active:scale-95 ${className}`}
+      style={{ ...style, willChange: 'transform' }}>
+      {children}
+    </button>
+  );
+}
+
+/* ═══════════════════════════════════════════
+   Character-by-Character Reveal for "Milena"
+   ═══════════════════════════════════════════ */
+function CharReveal({ text, visible, baseStyle, delay = 0, stagger = 60 }: {
+  text: string; visible: boolean; baseStyle: React.CSSProperties; delay?: number; stagger?: number;
+}) {
+  const chars = useMemo(() => text.split(''), [text]);
+  return (
+    <h1 style={{
+      ...baseStyle,
+      display: 'inline',
+      fontFamily: "'Playfair Display', Georgia, serif",
+      lineHeight: baseStyle.lineHeight || 1,
+      margin: baseStyle.marginTop ? `${baseStyle.marginTop} 0 0 0` : undefined,
+    }}>
+      {chars.map((char, i) => (
+        <span key={i} aria-hidden="true" style={{
+          display: 'inline-block',
+          opacity: visible ? 1 : 0,
+          transform: visible ? 'translateY(0) scale(1)' : 'translateY(25px) scale(0.8)',
+          transition: `all 0.5s cubic-bezier(0.16, 1, 0.3, 1) ${delay + i * stagger}ms`,
+          background: baseStyle.background as string || 'inherit',
+          backgroundSize: baseStyle.backgroundSize as string || 'inherit',
+          WebkitBackgroundClip: 'text',
+          backgroundClip: 'text',
+          WebkitTextFillColor: 'transparent',
+          color: 'transparent',
+          animation: baseStyle.animation,
+          filter: baseStyle.filter,
+        }}>
+          {char === ' ' ? '\u00A0' : char}
+        </span>
+      ))}
+      <span className="sr-only">{text}</span>
+    </h1>
   );
 }

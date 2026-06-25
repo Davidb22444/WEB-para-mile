@@ -198,12 +198,90 @@ A comprehensive, production-quality love-themed interactive webpage for Milena. 
   - Days counter: "TE AMO DESDE HACE 906 días" with live time below
   - Mobile viewport (375x812): renders correctly
 
-## Unresolved Issues / Next Phase Recommendations
-- Add particle density/settings control panel
+## Unresolved Issues / Next Phase Recommendations (Round 4)
+- ~~Add particle density/settings control panel~~ → ✅ Full settings panel with 4 sliders + toggle
+- ~~Add share/screenshot functionality~~ → ✅ Canvas download button
 - Consider WebGL/Three.js for 3D heart particles
-- Add share/screenshot functionality
 - Add parallax scrolling with multiple sections
 - Add background music (actual audio file, not just heartbeat)
 - Improve mobile: swipe gestures for interactions
 - Add a "memory timeline" section scrollable below the fold
 - Add transition effect between gallery images (crossfade instead of slide)
+
+---
+Task ID: 5
+Agent: webDevReview Cron Agent (Round 5)
+Task: Feature expansion, styling improvements, QA
+
+Work Log:
+- **QA Phase**: Opened page with agent-browser, verified zero errors, tested all existing features, identified LoveLetterModal missing Escape handler
+- **Bug Fixes**:
+  1. **LoveLetterModal missing Escape handler** - Added `useEffect` with Escape keydown listener to properly close the modal
+- **New Features Implemented**:
+  1. **Aurora Borealis Effect** - 3-layer canvas-rendered aurora waves (rose, green, purple) with sinusoidal motion, `screen` blend mode, intensity controlled by settings, phase-animated
+  2. **Love Poem Generator** (`src/components/love/PoemGenerator.tsx` + `src/app/api/poem/route.ts`) - LLM-powered romantic poem generation via z-ai-web-dev-sdk backend API. Generates 4-8 line Spanish love poems for Milena in random styles (romántico, apasionado, suave, profundo, lírico, dulce). Beautiful loading animation with bouncing hearts, poem displayed in glassmorphic card with style label, keeps last 5 poems in history
+  3. **Settings/Control Panel** (`src/components/love/SettingsPanel.tsx`) - Full settings modal with: particle density slider, trail intensity slider, shooting star frequency slider, aurora intensity slider, cursor glow toggle. All settings persisted to localStorage via `useSettings` hook. Reset button restores defaults
+  4. **Character-by-Character Reveal** (`CharReveal` component) - "Milena" text reveals character by character with staggered 70ms delay, each letter slides up from below with scale animation. Uses CSS transitions with cubic-bezier easing
+  5. **Magnetic Hover Buttons** (`MagneticButton` component) - Carta and Galería buttons attract toward cursor position on hover (0.25x movement factor), smooth spring-back on mouse leave, applied via direct DOM transform for performance
+  6. **Screenshot/Download** - Camera button (top-left) downloads canvas as `i-love-milena.png` using `canvas.toDataURL()`
+  7. **Ribbon Cursor Trail** - Flowing ribbon line follows mouse movement, 30-point trail with increasing width and opacity, glow effect via blurred stroke, intensity controlled by trail settings
+- **Styling Improvements**:
+  1. **Settings button** (gear icon ⚙) top-right, glassmorphic circle matching sound toggle style
+  2. **Download button** (camera icon 📷) top-left, same style
+  3. **Updated keyboard shortcuts hint** - Added "S: AJUSTES" to the hints bar
+  4. **Improved CharReveal typography** - `clamp()` responsive font sizing, proper inline-block layout with background clip per character
+  5. **Ribbon trail glow** - Soft blurred glow layer beneath the sharp ribbon line
+- **Technical Improvements**:
+  1. All particle spawn rates now scale with `settings.particleDensity`
+  2. Trail heart/sparkle counts scale with `settings.trailIntensity`
+  3. Shooting star frequency controlled by `settings.shootingStarFreq`
+  4. Aurora intensity controlled by `settings.auroraIntensity`
+  5. Mouse glow can be toggled via `settings.cursorGlow`
+  6. Global Escape handler closes all modals (letter, gallery, settings)
+  7. `S` keyboard shortcut added for settings toggle
+  8. API route at `/api/poem` with POST handler using z-ai-web-dev-sdk
+
+Stage Summary:
+- 1 bug fixed (LoveLetterModal Escape)
+- 7 major new features added
+- 5 styling improvements
+- 8 technical improvements
+- 3 new files created (PoemGenerator.tsx, SettingsPanel.tsx, api/poem/route.ts)
+- All QA tests pass: lint clean (0 errors), zero console errors, all new features verified
+
+---
+## Current Project Status
+A comprehensive, production-quality love-themed interactive webpage for Milena with extensive customization. All features: canvas particle system (hearts, rose petals, sparkles, confetti), twinkling star field, shooting stars, constellation lines, **aurora borealis effect**, **ribbon cursor trail**, mouse-tracking custom cursor with glow, click burst, double-click firework ring, love letter modal with wax seal/paper texture + Escape close, photo gallery with 4 AI images and carousel, **LLM-powered poem generator**, customizable persistent love message, rotating love quotes (10), heartbeat ECG animation, live days+time counter, heartbeat sound toggle (Web Audio API), **settings panel** (particles, trails, shooting stars, aurora, cursor glow), **screenshot download**, **character-by-character "Milena" reveal**, **magnetic hover buttons**, keyboard shortcuts (L/G/S/Space/Escape/DblClick), cinematic vignette + noise overlays, Playfair Display font, full mobile support.
+
+## Completed Modifications (Round 5)
+- **src/app/page.tsx**: Major expansion - added RibbonPoint type, aurora rendering (3-layer sinusoidal waves with screen blend), ribbon trail (30-point cursor following line), CharReveal component, MagneticButton component, settings-aware spawn/glow/trail/shooting-star logic, download handler, S/Escape keyboard shortcuts, settings button, download button, PoemGenerator integration, SettingsPanel integration
+- **src/app/api/poem/route.ts**: NEW - POST endpoint using z-ai-web-dev-sdk LLM to generate romantic Spanish poems for Milena in random styles
+- **src/components/love/PoemGenerator.tsx**: NEW - Poem generator UI with loading animation, poem display card, style label, history tracking, "Nuevo poema" button
+- **src/components/love/SettingsPanel.tsx**: NEW - Settings modal with 4 range sliders (particles, trails, shooting stars, aurora), cursor glow toggle, localStorage persistence via useSettings hook, reset button
+
+## Verification Results
+- **Lint**: Clean (0 errors, 0 warnings)
+- **Dev server**: All 200 responses, HMR working, zero runtime errors
+- **Agent-browser QA**:
+  - Zero console errors
+  - "Milena" renders correctly with character-by-character reveal animation
+  - All new buttons visible: Ajustes (⚙), Descargar captura (📷), Poema para ti (✎)
+  - Settings panel: opens via button and S key, shows all 4 sliders (50% default) + toggle + reset, closes with Escape
+  - Poem generator: button click triggers API, loading animation plays, poem appears in styled card, button changes to "NUEVO POEMA"
+  - Letter modal: Escape key now properly closes it (bug fix verified)
+  - Gallery modal: opens and closes correctly
+  - Magnetic buttons: Carta and Galería use MagneticButton component
+  - Download button: present and clickable
+  - All previous features still working (hearts, sparkles, quotes, days counter, etc.)
+
+## Unresolved Issues / Next Phase Recommendations
+- Consider WebGL/Three.js for 3D heart particles
+- Add parallax scrolling with multiple sections
+- Add background music (actual audio file, not just heartbeat)
+- Improve mobile: swipe gestures for interactions
+- Add a "memory timeline" section scrollable below the fold
+- Add transition effect between gallery images (crossfade instead of slide)
+- Add more gallery images
+- Add a "love compatibility" mini-game or quiz
+- Improve aurora colors with time-of-day awareness
+- Add a fullscreen immersive mode toggle

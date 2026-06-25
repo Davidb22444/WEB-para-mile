@@ -1,0 +1,1180 @@
+     1→'use client';
+     2→
+     3→import { useEffect, useRef, useCallback, useState } from 'react';
+     4→import { GalleryModal } from '@/components/love/GalleryModal';
+     5→import { MessageEditor } from '@/components/love/MessageEditor';
+     6→
+     7→/* ═══════════════════════════════════════════
+     8→   Types
+     9→   ═══════════════════════════════════════════ */
+    10→interface Heart {
+    11→  x: number; y: number; size: number; speedX: number; speedY: number;
+    12→  opacity: number; rotation: number; rotationSpeed: number; color: string;
+    13→  life: number; maxLife: number; type: 'floating' | 'trail' | 'burst' | 'ring';
+    14→  ringRadius?: number; ringAngle?: number; ringExpandSpeed?: number;
+    15→}
+    16→
+    17→interface Petal {
+    18→  x: number; y: number; size: number; speedX: number; speedY: number;
+    19→  opacity: number; rotation: number; rotationSpeed: number;
+    20→  color: string; life: number; maxLife: number; sway: number; swaySpeed: number;
+    21→}
+    22→
+    23→interface Sparkle {
+    24→  x: number; y: number; size: number; opacity: number;
+    25→  life: number; maxLife: number; speedX: number; speedY: number;
+    26→  color?: string;
+    27→}
+    28→
+    29→interface Star {
+    30→  x: number; y: number; size: number; baseOpacity: number;
+    31→  twinkleSpeed: number; twinkleOffset: number;
+    32→}
+    33→
+    34→interface ShootingStar {
+    35→  x: number; y: number; speedX: number; speedY: number;
+    36→  life: number; maxLife: number; length: number; opacity: number;
+    37→}
+    38→
+    39→interface Confetti {
+    40→  x: number; y: number; size: number; speedX: number; speedY: number;
+    41→  rotation: number; rotationSpeed: number; color: string;
+    42→  opacity: number; life: number; maxLife: number;
+    43→  shape: 'rect' | 'circle' | 'heart';
+    44→}
+    45→
+    46→interface BackgroundOrb {
+    47→  x: number; y: number; radius: number; color: string;
+    48→  vx: number; vy: number; opacity: number; pulse: number;
+    49→}
+    50→
+    51→/* ═══════════════════════════════════════════
+    52→   Constants
+    53→   ═══════════════════════════════════════════ */
+    54→const HEART_COLORS = [
+    55→  '#ff1744', '#ff4081', '#f50057', '#e91e63', '#ff6090',
+    56→  '#ff80ab', '#ff3377', '#d50032', '#ff6b81', '#ff4757',
+    57→  '#ee5a6f', '#fc5c7d',
+    58→];
+    59→
+    60→const PETAL_COLORS = [
+    61→  'rgba(255, 105, 135, 0.7)', 'rgba(255, 130, 160, 0.6)',
+    62→  'rgba(255, 80, 120, 0.5)', 'rgba(255, 160, 180, 0.6)',
+    63→  'rgba(240, 90, 120, 0.5)', 'rgba(255, 200, 210, 0.4)',
+    64→];
+    65→
+    66→const SPARKLE_COLORS = ['#fff', '#ffd1dc', '#ffb6c1', '#ffc0cb', '#ffe4e1'];
+    67→
+    68→const CONFETTI_COLORS = [
+    69→  '#ff1744', '#ff4081', '#ff80ab', '#ffd1dc', '#fff',
+    70→  '#ff6090', '#f50057', '#ffc1cc', '#ffeb3b', '#e040fb',
+    71→];
+    72→
+    73→const LOVE_QUOTES = [
+    74→  'Eres la raz\u00f3n por la que mi coraz\u00f3n late',
+    75→  'Cada momento contigo es un regalo del universo',
+    76→  'Tu sonrisa ilumina mis d\u00edas m\u00e1s oscuros',
+    77→  'En tus ojos encuentro mi hogar',
+    78→  'Eres el sue\u00f1o que no quiero despertar',
+    79→  'Mi coraz\u00f3n es tuyo, hoy y siempre',
+    80→  'Juntos somos la historia de amor m\u00e1s bonita',
+    81→  'Eres mi persona favorita en todo el mundo',
+    82→  'Contigo cada segundo vale la pena',
+    83→  'Amarte es la mejor decisi\u00f3n que he tomado',
+    84→];
+    85→
+    86→// The day love began
+    87→const LOVE_START_DATE = new Date('2024-01-01');
+    88→
+    89→/* ═══════════════════════════════════════════
+    90→   Canvas Drawing Helpers
+    91→   ═══════════════════════════════════════════ */
+    92→function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number,
+    93→  size: number, rotation: number, color: string, opacity: number) {
+    94→  ctx.save();
+    95→  ctx.translate(x, y);
+    96→  ctx.rotate(rotation);
+    97→  ctx.globalAlpha = opacity;
+    98→  ctx.fillStyle = color;
+    99→  ctx.shadowColor = color;
+   100→  ctx.shadowBlur = size * 0.6;
+   101→  ctx.beginPath();
+   102→  const s = size;
+   103→  ctx.moveTo(0, s * 0.3);
+   104→  ctx.bezierCurveTo(0, -s * 0.25, -s, -s * 0.25, -s, s * 0.3);
+   105→  ctx.bezierCurveTo(-s, s * 0.6, -s * 0.15, s * 0.9, 0, s * 1.2);
+   106→  ctx.bezierCurveTo(s * 0.15, s * 0.9, s, s * 0.6, s, s * 0.3);
+   107→  ctx.bezierCurveTo(s, -s * 0.25, 0, -s * 0.25, 0, s * 0.3);
+   108→  ctx.fill();
+   109→  ctx.shadowBlur = 0;
+   110→  ctx.globalAlpha = opacity * 0.3;
+   111→  ctx.fillStyle = '#fff';
+   112→  ctx.beginPath();
+   113→  const is = s * 0.3;
+   114→  ctx.ellipse(-s * 0.35, -s * 0.1, is * 0.6, is * 0.4, -0.4, 0, Math.PI * 2);
+   115→  ctx.fill();
+   116→  ctx.restore();
+   117→}
+   118→
+   119→function drawPetal(ctx: CanvasRenderingContext2D, x: number, y: number,
+   120→  size: number, rotation: number, color: string, opacity: number) {
+   121→  ctx.save();
+   122→  ctx.translate(x, y);
+   123→  ctx.rotate(rotation);
+   124→  ctx.globalAlpha = opacity;
+   125→  ctx.fillStyle = color;
+   126→  ctx.beginPath();
+   127→  ctx.moveTo(0, 0);
+   128→  ctx.bezierCurveTo(size * 0.4, -size * 0.6, size * 1.2, -size * 0.4, size * 1.5, 0);
+   129→  ctx.bezierCurveTo(size * 1.2, size * 0.4, size * 0.4, size * 0.6, 0, 0);
+   130→  ctx.fill();
+   131→  ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+   132→  ctx.lineWidth = 0.5;
+   133→  ctx.beginPath();
+   134→  ctx.moveTo(size * 0.1, 0);
+   135→  ctx.quadraticCurveTo(size * 0.7, -size * 0.05, size * 1.3, 0);
+   136→  ctx.stroke();
+   137→  ctx.restore();
+   138→}
+   139→
+   140→function drawSparkle(ctx: CanvasRenderingContext2D, sp: Sparkle) {
+   141→  ctx.save();
+   142→  ctx.globalAlpha = sp.opacity;
+   143→  ctx.fillStyle = sp.color || SPARKLE_COLORS[Math.floor(sp.life) % SPARKLE_COLORS.length];
+   144→  ctx.shadowColor = '#fff';
+   145→  ctx.shadowBlur = sp.size * 2;
+   146→  const s = sp.size;
+   147→  ctx.beginPath();
+   148→  ctx.moveTo(sp.x, sp.y - s);
+   149→  ctx.lineTo(sp.x + s * 0.3, sp.y - s * 0.3);
+   150→  ctx.lineTo(sp.x + s, sp.y);
+   151→  ctx.lineTo(sp.x + s * 0.3, sp.y + s * 0.3);
+   152→  ctx.lineTo(sp.x, sp.y + s);
+   153→  ctx.lineTo(sp.x - s * 0.3, sp.y + s * 0.3);
+   154→  ctx.lineTo(sp.x - s, sp.y);
+   155→  ctx.lineTo(sp.x - s * 0.3, sp.y - s * 0.3);
+   156→  ctx.closePath();
+   157→  ctx.fill();
+   158→  ctx.restore();
+   159→}
+   160→
+   161→function drawMiniHeart(ctx: CanvasRenderingContext2D, x: number, y: number, size: number, color: string, opacity: number) {
+   162→  ctx.save();
+   163→  ctx.globalAlpha = opacity;
+   164→  ctx.fillStyle = color;
+   165→  ctx.beginPath();
+   166→  const s = size;
+   167→  ctx.moveTo(0, s * 0.3);
+   168→  ctx.bezierCurveTo(0, -s * 0.2, -s, -s * 0.2, -s, s * 0.3);
+   169→  ctx.bezierCurveTo(-s, s * 0.6, -s * 0.15, s * 0.85, 0, s * 1.1);
+   170→  ctx.bezierCurveTo(s * 0.15, s * 0.85, s, s * 0.6, s, s * 0.3);
+   171→  ctx.bezierCurveTo(s, -s * 0.2, 0, -s * 0.2, 0, s * 0.3);
+   172→  ctx.fill();
+   173→  ctx.restore();
+   174→}
+   175→
+   176→/* ═══════════════════════════════════════════
+   177→   Love Letter Modal (Enhanced)
+   178→   ═══════════════════════════════════════════ */
+   179→function LoveLetterModal({ open, onClose, onOpen }: {
+   180→  open: boolean; onClose: () => void; onOpen: () => void;
+   181→}) {
+   182→  const enteredRef = useRef(false);
+   183→  const prevOpen = useRef(false);
+   184→
+   185→  // Trigger confetti on open
+   186→  useEffect(() => {
+   187→    if (open && !prevOpen.current) {
+   188→      onOpen();
+   189→      enteredRef.current = false;
+   190→      const t = setTimeout(() => { enteredRef.current = true; }, 100);
+   191→      prevOpen.current = true;
+   192→      return () => clearTimeout(t);
+   193→    }
+   194→    if (!open) {
+   195→      enteredRef.current = false;
+   196→      prevOpen.current = false;
+   197→    }
+   198→  }, [open, onOpen]);
+   199→
+   200→  if (!open) return null;
+   201→
+   202→  return (
+   203→    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+   204→      onClick={onClose} style={{ animation: 'fadeIn 0.4s ease' }}>
+   205→      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+   206→      <div className="relative max-w-lg w-full rounded-2xl overflow-hidden"
+   207→        onClick={(e) => e.stopPropagation()}
+   208→        style={{
+   209→          background: 'linear-gradient(160deg, #1e0c14, #2c1222, #1e0c14)',
+   210→          border: '1px solid rgba(255,23,68,0.15)',
+   211→          boxShadow: '0 0 80px rgba(255,23,68,0.12), 0 0 160px rgba(255,64,129,0.06), inset 0 0 80px rgba(0,0,0,0.3)',
+   212→          animation: 'letterSlideIn 0.7s cubic-bezier(0.16, 1, 0.3, 1)',
+   213→        }}>
+   214→        {/* Paper texture overlay */}
+   215→        <div className="absolute inset-0 opacity-[0.04] pointer-events-none" style={{
+   216→          backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ff80ab' fill-opacity='1'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
+   217→        }} />
+   218→
+   219→        {/* Decorative border inset */}
+   220→        <div className="absolute inset-3 rounded-xl pointer-events-none"
+   221→          style={{ border: '1px solid rgba(255,23,68,0.08)' }} />
+   222→
+   223→        {/* Corner ornaments */}
+   224→        <div className="absolute top-5 left-5 text-rose-500/15 text-xs tracking-widest">&#10047;</div>
+   225→        <div className="absolute top-5 right-5 text-rose-500/15 text-xs tracking-widest">&#10047;</div>
+   226→        <div className="absolute bottom-5 left-5 text-rose-500/15 text-xs tracking-widest">&#10047;</div>
+   227→        <div className="absolute bottom-5 right-5 text-rose-500/15 text-xs tracking-widest">&#10047;</div>
+   228→
+   229→        <div className="relative p-8 md:p-10">
+   230→          {/* Wax seal */}
+   231→          <div className="absolute -top-5 left-1/2 -translate-x-1/2 z-10" style={{
+   232→            animation: 'sealBounce 0.6s ease 0.5s both',
+   233→          }}>
+   234→            <div className="w-12 h-12 rounded-full flex items-center justify-center" style={{
+   235→              background: 'radial-gradient(circle at 35% 35%, #ff4466, #cc0033, #8b0020)',
+   236→              boxShadow: '0 2px 10px rgba(200,0,50,0.5), inset 0 1px 2px rgba(255,150,150,0.3)',
+   237→              border: '2px solid rgba(255,100,120,0.3)',
+   238→            }}>
+   239→              <span className="text-lg">&#9829;</span>
+   240→            </div>
+   241→          </div>
+   242→
+   243→          {/* Header */}
+   244→          <div className="text-center mb-6 mt-4">
+   245→            <span className="text-3xl block mb-2">&#128140;</span>
+   246→            <h2 className="text-2xl md:text-3xl font-bold love-font" style={{
+   247→              background: 'linear-gradient(135deg, #ff80ab, #ffd1dc, #ff4081, #ffd1dc, #ff80ab)',
+   248→              backgroundSize: '200% 200%',
+   249→              WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
+   250→              animation: 'gradientShift 4s ease infinite',
+   251→            }}>Carta de Amor</h2>
+   252→            <div className="mt-2 flex items-center justify-center gap-2">
+   253→              <div className="h-px w-16 bg-gradient-to-r from-transparent to-rose-400/30" />
+   254→              <span className="text-rose-400/30 text-xs">&#10045;&#10045;&#10045;</span>
+   255→              <div className="h-px w-16 bg-gradient-to-l from-transparent to-rose-400/30" />
+   256→            </div>
+   257→          </div>
+   258→
+   259→          {/* Letter body */}
+   260→          <div className="space-y-4 text-rose-100/75 leading-relaxed text-sm md:text-base love-font" style={{ fontStyle: 'italic' }}>
+   261→            <p className="text-rose-200/90">Mi preciosa Milena,</p>
+   262→            <p>Cada d\u00eda que pasa, me doy cuenta de lo afortunado que soy de tenerte en mi vida. Eres la luz que gu\u00eda mi camino, la sonrisa que alegra mis d\u00edas y el amor que llena mi coraz\u00f3n.</p>
+   263→            <p>No hay un solo momento en el que no piense en ti. Tu voz es mi melod\u00eda favorita, tu abrazo es mi refugio seguro, y tu amor es el mayor regalo que la vida me ha dado.</p>
+   264→            <p>Prometo amarte hoy, ma\u00f1ana y todos los d\u00edas de nuestra vida. Eres y siempre ser\u00e1s mi persona favorita en este mundo y en cualquier otro.</p>
+   265→            <p className="text-right text-rose-300/90 mt-6">
+   266→              Con todo mi amor,<br />
+   267→              <span className="text-lg font-bold not-italic" style={{
+   268→                background: 'linear-gradient(135deg, #ff1744, #ff4081)',
+   269→                WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
+   270→              }}>Para Siempre Tuyo &#9829;</span>
+   271→            </p>
+   272→          </div>
+   273→
+   274→          {/* Close button */}
+   275→          <div className="mt-8 text-center">
+   276→            <button onClick={onClose}
+   277→              className="px-6 py-2.5 rounded-full text-sm tracking-wider uppercase transition-all duration-300 hover:scale-105 active:scale-95 love-font"
+   278→              style={{
+   279→                background: 'linear-gradient(135deg, rgba(255,23,68,0.2), rgba(255,64,129,0.15))',
+   280→                border: '1px solid rgba(255,23,68,0.3)',
+   281→                color: '#ff80ab',
+   282→                boxShadow: '0 0 20px rgba(255,23,68,0.1)',
+   283→              }}>
+   284→              Cerrar &#9829;
+   285→            </button>
+   286→          </div>
+   287→        </div>
+   288→        <style>{`
+   289→          @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+   290→          @keyframes letterSlideIn {
+   291→            from { opacity: 0; transform: translateY(50px) scale(0.85) rotateX(5deg); }
+   292→            to { opacity: 1; transform: translateY(0) scale(1) rotateX(0deg); }
+   293→          }
+   294→          @keyframes sealBounce {
+   295→            0% { opacity: 0; transform: translateX(-50%) translateY(-20px) scale(0.5); }
+   296→            60% { transform: translateX(-50%) translateY(3px) scale(1.1); }
+   297→            100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }
+   298→          }
+   299→        `}</style>
+   300→      </div>
+   301→    </div>
+   302→  );
+   303→}
+   304→
+   305→/* ═══════════════════════════════════════════
+   306→   Heartbeat Visualizer
+   307→   ═══════════════════════════════════════════ */
+   308→function HeartbeatLine() {
+   309→  return (
+   310→    <div className="w-full max-w-xs mx-auto">
+   311→      <svg viewBox="0 0 200 40" className="w-full h-5 md:h-6" preserveAspectRatio="none">
+   312→        <path d="M0,20 L40,20 L50,20 L55,5 L60,35 L65,10 L70,30 L75,20 L85,20 L90,20 L95,8 L100,32 L105,12 L110,28 L115,20 L125,20 L140,20 L145,20 L150,5 L155,35 L160,10 L165,30 L170,20 L200,20"
+   313→          fill="none" stroke="url(#hbGrad)" strokeWidth="1.5"
+   314→          strokeLinecap="round" strokeLinejoin="round"
+   315→          strokeDasharray="300" strokeDashoffset="300"
+   316→          style={{ animation: 'drawHB 2.5s ease-in-out infinite' }} />
+   317→        <defs>
+   318→          <linearGradient id="hbGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+   319→            <stop offset="0%" stopColor="#ff1744" stopOpacity="0" />
+   320→            <stop offset="30%" stopColor="#ff4081" stopOpacity="0.8" />
+   321→            <stop offset="50%" stopColor="#ff80ab" stopOpacity="1" />
+   322→            <stop offset="70%" stopColor="#ff4081" stopOpacity="0.8" />
+   323→            <stop offset="100%" stopColor="#ff1744" stopOpacity="0" />
+   324→          </linearGradient>
+   325→        </defs>
+   326→      </svg>
+   327→      <style>{`@keyframes drawHB { 0%{stroke-dashoffset:300}50%{stroke-dashoffset:0}100%{stroke-dashoffset:-300} }`}</style>
+   328→    </div>
+   329→  );
+   330→}
+   331→
+   332→/* ═══════════════════════════════════════════
+   333→   Animated Days Counter
+   334→   ═══════════════════════════════════════════ */
+   335→function DaysCounter() {
+   336→  const [days, setDays] = useState(0);
+   337→  const [timeStr, setTimeStr] = useState('');
+   338→  const [visible, setVisible] = useState(false);
+   339→
+   340→  useEffect(() => {
+   341→    const t = setTimeout(() => setVisible(true), 3000);
+   342→    return () => clearTimeout(t);
+   343→  }, []);
+   344→
+   345→  useEffect(() => {
+   346→    if (!visible) return;
+   347→    const diff = Math.floor((Date.now() - LOVE_START_DATE.getTime()) / 86400000);
+   348→    let current = 0;
+   349→    const step = Math.max(1, Math.floor(diff / 60));
+   350→    const interval = setInterval(() => {
+   351→      current = Math.min(current + step, diff);
+   352→      setDays(current);
+   353→      if (current >= diff) clearInterval(interval);
+   354→    }, 30);
+   355→    return () => clearInterval(interval);
+   356→  }, [visible]);
+   357→
+   358→  // Live time ticker
+   359→  useEffect(() => {
+   360→    if (!visible) return;
+   361→    const tick = () => {
+   362→      const now = new Date();
+   363→      setTimeStr(now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+   364→    };
+   365→    tick();
+   366→    const id = setInterval(tick, 1000);
+   367→    return () => clearInterval(id);
+   368→  }, [visible]);
+   369→
+   370→  if (!visible) return null;
+   371→
+   372→  return (
+   373→    <div className="mt-3 md:mt-4 text-center" style={{ animation: 'fadeInUp 1s ease both' }}>
+   374→      <p className="text-rose-400/40 text-[10px] md:text-xs tracking-[0.25em] uppercase mb-1 love-font">
+   375→        te amo desde hace
+   376→      </p>
+   377→      <div className="flex items-baseline justify-center gap-1">
+   378→        <span className="text-2xl md:text-3xl font-bold tabular-nums love-font" style={{
+   379→          background: 'linear-gradient(135deg, #ff4081, #ff80ab, #ffd1dc)',
+   380→          WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
+   381→          filter: 'drop-shadow(0 0 10px rgba(255,64,129,0.3))',
+   382→        }}>{days.toLocaleString()}</span>
+   383→        <span className="text-rose-300/50 text-xs md:text-sm love-font">d\u00edas</span>
+   384→      </div>
+   385→      {timeStr && (
+   386→        <p className="text-rose-500/20 text-[10px] tracking-[0.15em] tabular-nums mt-0.5 love-font">{timeStr}</p>
+   387→      )}
+   388→    </div>
+   389→  );
+   390→}
+   391→
+   392→/* ═══════════════════════════════════════════
+   393→   Sound Toggle (Web Audio API heartbeat)
+   394→   ═══════════════════════════════════════════ */
+   395→function SoundToggle() {
+   396→  const [playing, setPlaying] = useState(false);
+   397→  const audioCtxRef = useRef<AudioContext | null>(null);
+   398→  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+   399→
+   400→  const playHeartbeat = useCallback(() => {
+   401→    const ctx = audioCtxRef.current || new AudioContext();
+   402→    audioCtxRef.current = ctx;
+   403→
+   404→    const beat = () => {
+   405→      if (ctx.state === 'closed') return;
+   406→      const now = ctx.currentTime;
+   407→
+   408→      // First thump (louder)
+   409→      const osc1 = ctx.createOscillator();
+   410→      const gain1 = ctx.createGain();
+   411→      osc1.type = 'sine';
+   412→      osc1.frequency.setValueAtTime(60, now);
+   413→      osc1.frequency.exponentialRampToValueAtTime(40, now + 0.15);
+   414→      gain1.gain.setValueAtTime(0.25, now);
+   415→      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+   416→      osc1.connect(gain1).connect(ctx.destination);
+   417→      osc1.start(now);
+   418→      osc1.stop(now + 0.25);
+   419→
+   420→      // Second thump (softer, delayed)
+   421→      const osc2 = ctx.createOscillator();
+   422→      const gain2 = ctx.createGain();
+   423→      osc2.type = 'sine';
+   424→      osc2.frequency.setValueAtTime(80, now + 0.2);
+   425→      osc2.frequency.exponentialRampToValueAtTime(50, now + 0.35);
+   426→      gain2.gain.setValueAtTime(0.12, now + 0.2);
+   427→      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+   428→      osc2.connect(gain2).connect(ctx.destination);
+   429→      osc2.start(now + 0.2);
+   430→      osc2.stop(now + 0.4);
+   431→    };
+   432→
+   433→    beat();
+   434→    intervalRef.current = setInterval(beat, 1200);
+   435→  }, []);
+   436→
+   437→  const stopHeartbeat = useCallback(() => {
+   438→    if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
+   439→    if (audioCtxRef.current) { audioCtxRef.current.close(); audioCtxRef.current = null; }
+   440→  }, []);
+   441→
+   442→  const toggle = () => {
+   443→    if (playing) { stopHeartbeat(); setPlaying(false); }
+   444→    else { playHeartbeat(); setPlaying(true); }
+   445→  };
+   446→
+   447→  return (
+   448→    <button onClick={toggle} aria-label={playing ? 'Silenciar' : 'Escuchar latido'}
+   449→      className="absolute top-4 right-4 z-20 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110"
+   450→      style={{
+   451→        background: 'rgba(255,23,68,0.08)',
+   452→        border: '1px solid rgba(255,23,68,0.15)',
+   453→        backdropFilter: 'blur(8px)',
+   454→      }}>
+   455→      <span className="text-base" style={{ animation: playing ? 'heartBeat 1.2s ease-in-out infinite' : 'none' }}>
+   456→        {playing ? '💓' : '🔇'}
+   457→      </span>
+   458→    </button>
+   459→  );
+   460→}
+   461→
+   462→/* ═══════════════════════════════════════════
+   463→   Main Page
+   464→   ═══════════════════════════════════════════ */
+   465→export default function LovePage() {
+   466→  const canvasRef = useRef<HTMLCanvasElement>(null);
+   467→  const cursorRef = useRef<HTMLDivElement>(null);
+   468→  const mouseRef = useRef({ x: -100, y: -100, prevX: 0, prevY: 0, speed: 0 });
+   469→  const heartsRef = useRef<Heart[]>([]);
+   470→  const petalsRef = useRef<Petal[]>([]);
+   471→  const sparklesRef = useRef<Sparkle[]>([]);
+   472→  const confettiRef = useRef<Confetti[]>([]);
+   473→  const orbsRef = useRef<BackgroundOrb[]>([]);
+   474→  const starsRef = useRef<Star[]>([]);
+   475→  const shootingStarsRef = useRef<ShootingStar[]>([]);
+   476→  const animFrameRef = useRef<number>(0);
+   477→  const glowRef = useRef(0);
+   478→  const [mounted, setMounted] = useState(false);
+   479→  const [letterOpen, setLetterOpen] = useState(false);
+   480→  const [galleryOpen, setGalleryOpen] = useState(false);
+   481→  const [quoteIdx, setQuoteIdx] = useState(0);
+   482→  const [showContent, setShowContent] = useState(false);
+   483→  const [showQuote, setShowQuote] = useState(false);
+   484→
+   485→  // Confetti burst callback
+   486→  const triggerConfetti = useCallback((cx: number, cy: number) => {
+   487→    for (let i = 0; i < 80; i++) {
+   488→      const angle = (Math.PI * 2 * i) / 80 + (Math.random() - 0.5) * 0.5;
+   489→      const speed = 3 + Math.random() * 8;
+   490→      const shapes: Confetti['shape'][] = ['rect', 'circle', 'heart'];
+   491→      confettiRef.current.push({
+   492→        x: cx, y: cy,
+   493→        size: 3 + Math.random() * 5,
+   494→        speedX: Math.cos(angle) * speed,
+   495→        speedY: Math.sin(angle) * speed - 3,
+   496→        rotation: Math.random() * Math.PI * 2,
+   497→        rotationSpeed: (Math.random() - 0.5) * 0.3,
+   498→        color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+   499→        opacity: 1,
+   500→        life: 0,
+   501→        maxLife: 80 + Math.random() * 60,
+   502→        shape: shapes[Math.floor(Math.random() * shapes.length)],
+   503→      });
+   504→    }
+   505→  }, []);
+   506→
+   507→  const createHeart = useCallback((type: Heart['type'], x?: number, y?: number, count?: number, angle?: number): Heart | Heart[] => {
+   508→    const canvas = canvasRef.current;
+   509→    if (!canvas) return {} as Heart;
+   510→    const w = canvas.width;
+   511→    const h = canvas.height;
+   512→
+   513→    // Ring burst returns multiple hearts in a circle
+   514→    if (type === 'ring' && count && angle !== undefined) {
+   515→      const results: Heart[] = [];
+   516→      for (let i = 0; i < count; i++) {
+   517→        const a = (Math.PI * 2 * i) / count;
+   518→        const speed = 3 + Math.random() * 2;
+   519→        results.push({
+   520→          x: x ?? 0, y: y ?? 0, size: 6 + Math.random() * 8,
+   521→          speedX: Math.cos(a) * speed, speedY: Math.sin(a) * speed,
+   522→          opacity: 0.8 + Math.random() * 0.2, rotation: Math.random() * Math.PI * 2,
+   523→          rotationSpeed: (Math.random() - 0.5) * 0.06,
+   524→          color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
+   525→          life: 0, maxLife: 50 + Math.random() * 30, type: 'ring',
+   526→        });
+   527→      }
+   528→      return results;
+   529→    }
+   530→
+   531→    const baseSize = type === 'burst' ? 8 + Math.random() * 14 : type === 'trail' ? 4 + Math.random() * 14 : 8 + Math.random() * 20;
+   532→    return {
+   533→      x: x ?? Math.random() * w, y: type === 'floating' ? h + 20 : y ?? Math.random() * h,
+   534→      size: baseSize,
+   535→      speedX: type === 'burst' ? (Math.random() - 0.5) * 5 : (Math.random() - 0.5) * 0.4,
+   536→      speedY: type === 'floating' ? -(0.4 + Math.random() * 1.2) : type === 'burst' ? (Math.random() - 0.5) * 5 : (Math.random() - 0.5) * 0.3,
+   537→      opacity: 0.3 + Math.random() * 0.7, rotation: Math.random() * Math.PI * 2,
+   538→      rotationSpeed: (Math.random() - 0.5) * 0.04,
+   539→      color: HEART_COLORS[Math.floor(Math.random() * HEART_COLORS.length)],
+   540→      life: 0,
+   541→      maxLife: type === 'trail' ? 50 + Math.random() * 40 : type === 'burst' ? 35 + Math.random() * 30 : 250 + Math.random() * 300,
+   542→      type,
+   543→    };
+   544→  }, []);
+   545→
+   546→  const createPetal = useCallback((x?: number, y?: number): Petal => {
+   547→    const canvas = canvasRef.current;
+   548→    if (!canvas) return {} as Petal;
+   549→    return {
+   550→      x: x ?? Math.random() * canvas.width, y: y ?? -20,
+   551→      size: 8 + Math.random() * 12, speedX: (Math.random() - 0.5) * 0.6,
+   552→      speedY: 0.3 + Math.random() * 0.8, opacity: 0.3 + Math.random() * 0.5,
+   553→      rotation: Math.random() * Math.PI * 2, rotationSpeed: (Math.random() - 0.5) * 0.02,
+   554→      color: PETAL_COLORS[Math.floor(Math.random() * PETAL_COLORS.length)],
+   555→      life: 0, maxLife: 400 + Math.random() * 400,
+   556→      sway: Math.random() * Math.PI * 2, swaySpeed: 0.01 + Math.random() * 0.02,
+   557→    };
+   558→  }, []);
+   559→
+   560→  const createSparkle = useCallback((x: number, y: number, color?: string): Sparkle => ({
+   561→    x, y, size: 1 + Math.random() * 3, opacity: 1, life: 0,
+   562→    maxLife: 15 + Math.random() * 25,
+   563→    speedX: (Math.random() - 0.5) * 2, speedY: (Math.random() - 0.5) * 2, color,
+   564→  }), []);
+   565→
+   566→  useEffect(() => {
+   567→    setMounted(true);
+   568→    const t1 = setTimeout(() => setShowContent(true), 300);
+   569→    const t2 = setTimeout(() => setShowQuote(true), 1500);
+   570→
+   571→    const canvas = canvasRef.current;
+   572→    if (!canvas) return;
+   573→    const ctx = canvas.getContext('2d');
+   574→    if (!ctx) return;
+   575→
+   576→    const resize = () => {
+   577→      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+   578→      canvas.width = window.innerWidth * dpr;
+   579→      canvas.height = window.innerHeight * dpr;
+   580→      canvas.style.width = window.innerWidth + 'px';
+   581→      canvas.style.height = window.innerHeight + 'px';
+   582→      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+   583→      // Regenerate stars on resize
+   584→      starsRef.current = [];
+   585→      const W = window.innerWidth;
+   586→      const H = window.innerHeight;
+   587→      for (let i = 0; i < 120; i++) {
+   588→        starsRef.current.push({
+   589→          x: Math.random() * W, y: Math.random() * H,
+   590→          size: 0.3 + Math.random() * 1.5,
+   591→          baseOpacity: 0.2 + Math.random() * 0.6,
+   592→          twinkleSpeed: 0.005 + Math.random() * 0.02,
+   593→          twinkleOffset: Math.random() * Math.PI * 2,
+   594→        });
+   595→      }
+   596→    };
+   597→    resize();
+   598→    window.addEventListener('resize', resize);
+   599→
+   600→    const W = () => window.innerWidth;
+   601→    const H = () => window.innerHeight;
+   602→
+   603→    // Initialize orbs
+   604→    const orbColors = [
+   605→      'rgba(255,23,68,0.06)', 'rgba(255,64,129,0.05)', 'rgba(245,0,87,0.06)',
+   606→      'rgba(233,30,99,0.04)', 'rgba(252,92,125,0.05)', 'rgba(255,128,171,0.04)',
+   607→    ];
+   608→    for (let i = 0; i < 8; i++) {
+   609→      orbsRef.current.push({
+   610→        x: Math.random() * W(), y: Math.random() * H(),
+   611→        radius: 120 + Math.random() * 280, color: orbColors[i % orbColors.length],
+   612→        vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25,
+   613→        opacity: 0.4 + Math.random() * 0.6, pulse: Math.random() * Math.PI * 2,
+   614→      });
+   615→    }
+   616→    for (let i = 0; i < 12; i++) {
+   617→      const h = createHeart('floating');
+   618→      if ('x' in h) { h.y = Math.random() * H(); h.life = Math.random() * h.maxLife; heartsRef.current.push(h); }
+   619→    }
+   620→    for (let i = 0; i < 6; i++) {
+   621→      const p = createPetal();
+   622→      if ('x' in p) { p.y = Math.random() * H(); p.life = Math.random() * p.maxLife; petalsRef.current.push(p); }
+   623→    }
+   624→
+   625→    // ── Event Handlers ──
+   626→    const handleMouseMove = (e: MouseEvent) => {
+   627→      const m = mouseRef.current;
+   628→      m.prevX = m.x; m.prevY = m.y;
+   629→      m.x = e.clientX; m.y = e.clientY;
+   630→      m.speed = Math.sqrt((m.x - m.prevX) ** 2 + (m.y - m.prevY) ** 2);
+   631→      if (cursorRef.current) cursorRef.current.style.transform = `translate(${m.x - 12}px, ${m.y - 12}px)`;
+   632→      const trailCount = Math.min(Math.floor(m.speed / 10) + 1, 4);
+   633→      for (let i = 0; i < trailCount; i++) {
+   634→        const h = createHeart('trail', m.x + (Math.random() - 0.5) * 25, m.y + (Math.random() - 0.5) * 25);
+   635→        if ('x' in h) heartsRef.current.push(h);
+   636→      }
+   637→      const sparkleCount = Math.min(Math.floor(m.speed / 6) + 1, 6);
+   638→      for (let i = 0; i < sparkleCount; i++) {
+   639→        sparklesRef.current.push(createSparkle(m.x + (Math.random() - 0.5) * 35, m.y + (Math.random() - 0.5) * 35));
+   640→      }
+   641→      glowRef.current = Math.min(m.speed / 25, 1);
+   642→    };
+   643→
+   644→    const handleClick = (e: MouseEvent) => {
+   645→      for (let i = 0; i < 25; i++) {
+   646→        const h = createHeart('burst', e.clientX, e.clientY);
+   647→        if ('x' in h) heartsRef.current.push(h);
+   648→      }
+   649→      for (let i = 0; i < 12; i++) {
+   650→        sparklesRef.current.push(createSparkle(e.clientX + (Math.random() - 0.5) * 80, e.clientY + (Math.random() - 0.5) * 80));
+   651→      }
+   652→      for (let i = 0; i < 5; i++) {
+   653→        const p = createPetal(e.clientX, e.clientY);
+   654→        if ('x' in p) { p.speedX = (Math.random() - 0.5) * 3; p.speedY = (Math.random() - 0.5) * 3; p.maxLife = 60 + Math.random() * 40; petalsRef.current.push(p); }
+   655→      }
+   656→    };
+   657→
+   658→    const handleDblClick = (e: MouseEvent) => {
+   659→      // Firework ring burst
+   660→      const ring = createHeart('ring', e.clientX, e.clientY, 20, 0);
+   661→      if (Array.isArray(ring)) heartsRef.current.push(...ring);
+   662→      // Sparkle ring
+   663→      for (let i = 0; i < 30; i++) {
+   664→        const a = (Math.PI * 2 * i) / 30;
+   665→        const speed = 2 + Math.random() * 4;
+   666→        sparklesRef.current.push({
+   667→          x: e.clientX, y: e.clientY, size: 2 + Math.random() * 3,
+   668→          opacity: 1, life: 0, maxLife: 25 + Math.random() * 20,
+   669→          speedX: Math.cos(a) * speed, speedY: Math.sin(a) * speed,
+   670→          color: CONFETTI_COLORS[Math.floor(Math.random() * CONFETTI_COLORS.length)],
+   671→        });
+   672→      }
+   673→    };
+   674→
+   675→    const handleMouseLeave = () => { if (cursorRef.current) cursorRef.current.style.opacity = '0'; };
+   676→    const handleMouseEnter = () => { if (cursorRef.current) cursorRef.current.style.opacity = '1'; };
+   677→
+   678→    window.addEventListener('mousemove', handleMouseMove);
+   679→    window.addEventListener('click', handleClick);
+   680→    window.addEventListener('dblclick', handleDblClick);
+   681→    document.addEventListener('mouseleave', handleMouseLeave);
+   682→    document.addEventListener('mouseenter', handleMouseEnter);
+   683→
+   684→    const handleTouchMove = (e: TouchEvent) => { e.preventDefault(); const t = e.touches[0]; handleMouseMove({ clientX: t.clientX, clientY: t.clientY } as MouseEvent); };
+   685→    const handleTouchStart = (e: TouchEvent) => { const t = e.touches[0]; handleClick({ clientX: t.clientX, clientY: t.clientY } as MouseEvent); };
+   686→    window.addEventListener('touchmove', handleTouchMove, { passive: false });
+   687→    window.addEventListener('touchstart', handleTouchStart, { passive: true });
+   688→
+   689→    let frame = 0;
+   690→
+   691→    const animate = () => {
+   692→      const w = W();
+   693→      const h = H();
+   694→      const m = mouseRef.current;
+   695→
+   696→      ctx.clearRect(0, 0, w, h);
+   697→
+   698→      // Background gradient
+   699→      const bg = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
+   700→      bg.addColorStop(0, '#150810');
+   701→      bg.addColorStop(1, '#08020a');
+   702→      ctx.fillStyle = bg;
+   703→      ctx.fillRect(0, 0, w, h);
+   704→
+   705→      frame++;
+   706→
+   707→      // ── Stars ──
+   708→      starsRef.current.forEach(star => {
+   709→        const twinkle = Math.sin(frame * star.twinkleSpeed + star.twinkleOffset);
+   710→        const opacity = star.baseOpacity * (0.5 + twinkle * 0.5);
+   711→        ctx.globalAlpha = opacity;
+   712→        ctx.fillStyle = '#ffd1dc';
+   713→        ctx.beginPath();
+   714→        ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
+   715→        ctx.fill();
+   716→      });
+   717→      ctx.globalAlpha = 1;
+   718→
+   719→      // ── Shooting Stars ──
+   720→      if (frame % 300 === 150 && Math.random() < 0.5) {
+   721→        shootingStarsRef.current.push({
+   722→          x: Math.random() * w * 0.8, y: Math.random() * h * 0.3,
+   723→          speedX: 4 + Math.random() * 4, speedY: 2 + Math.random() * 2,
+   724→          life: 0, maxLife: 40 + Math.random() * 30, length: 40 + Math.random() * 60, opacity: 1,
+   725→        });
+   726→      }
+   727→      shootingStarsRef.current = shootingStarsRef.current.filter(ss => {
+   728→        ss.life++;
+   729→        if (ss.life >= ss.maxLife) return false;
+   730→        ss.x += ss.speedX; ss.y += ss.speedY;
+   731→        ss.opacity = 1 - ss.life / ss.maxLife;
+   732→        const tailX = ss.x - (ss.speedX / Math.sqrt(ss.speedX ** 2 + ss.speedY ** 2)) * ss.length * ss.opacity;
+   733→        const tailY = ss.y - (ss.speedY / Math.sqrt(ss.speedX ** 2 + ss.speedY ** 2)) * ss.length * ss.opacity;
+   734→        const grad = ctx.createLinearGradient(tailX, tailY, ss.x, ss.y);
+   735→        grad.addColorStop(0, 'transparent');
+   736→        grad.addColorStop(0.7, `rgba(255,200,220,${ss.opacity * 0.3})`);
+   737→        grad.addColorStop(1, `rgba(255,255,255,${ss.opacity * 0.9})`);
+   738→        ctx.save();
+   739→        ctx.strokeStyle = grad;
+   740→        ctx.lineWidth = 1.5;
+   741→        ctx.lineCap = 'round';
+   742→        ctx.beginPath();
+   743→        ctx.moveTo(tailX, tailY);
+   744→        ctx.lineTo(ss.x, ss.y);
+   745→        ctx.stroke();
+   746→        // Bright head
+   747→        ctx.fillStyle = `rgba(255,255,255,${ss.opacity})`;
+   748→        ctx.shadowColor = '#ffd1dc';
+   749→        ctx.shadowBlur = 8;
+   750→        ctx.beginPath();
+   751→        ctx.arc(ss.x, ss.y, 1.5, 0, Math.PI * 2);
+   752→        ctx.fill();
+   753→        ctx.restore();
+   754→        return true;
+   755→      });
+   756→
+   757→      // ── Orbs ──
+   758→      orbsRef.current.forEach(orb => {
+   759→        orb.pulse += 0.008;
+   760→        const pulseScale = 1 + Math.sin(orb.pulse) * 0.15;
+   761→        const r = orb.radius * pulseScale;
+   762→        const dx = m.x - orb.x; const dy = m.y - orb.y;
+   763→        const dist = Math.sqrt(dx * dx + dy * dy);
+   764→        if (dist < 400 && dist > 0) { const f = (400 - dist) / 400 * 0.003; orb.x += dx * f; orb.y += dy * f; }
+   765→        orb.x += orb.vx; orb.y += orb.vy;
+   766→        if (orb.x < -r) orb.x = w + r; if (orb.x > w + r) orb.x = -r;
+   767→        if (orb.y < -r) orb.y = h + r; if (orb.y > h + r) orb.y = -r;
+   768→        const g = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, r);
+   769→        g.addColorStop(0, orb.color); g.addColorStop(1, 'transparent');
+   770→        ctx.fillStyle = g; ctx.fillRect(orb.x - r, orb.y - r, r * 2, r * 2);
+   771→      });
+   772→
+   773→      // ── Mouse Glow ──
+   774→      const gi = glowRef.current;
+   775→      const mg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 250);
+   776→      mg.addColorStop(0, `rgba(255,23,68,${0.1 + gi * 0.12})`);
+   777→      mg.addColorStop(0.4, `rgba(255,64,129,${0.05 + gi * 0.06})`);
+   778→      mg.addColorStop(1, 'transparent');
+   779→      ctx.fillStyle = mg; ctx.fillRect(m.x - 250, m.y - 250, 500, 500);
+   780→
+   781→      // ── Spawn ──
+   782→      if (frame % 35 === 0 && heartsRef.current.filter(x => x.type === 'floating').length < 18) {
+   783→        const h = createHeart('floating');
+   784→        if ('x' in h) heartsRef.current.push(h);
+   785→      }
+   786→      if (frame % 50 === 0 && petalsRef.current.length < 12) {
+   787→        const p = createPetal();
+   788→        if ('x' in p) petalsRef.current.push(p);
+   789→      }
+   790→
+   791→      // ── Petals ──
+   792→      petalsRef.current = petalsRef.current.filter(p => {
+   793→        if (!('x' in p)) return false;
+   794→        p.life++;
+   795→        if (p.life >= p.maxLife) return false;
+   796→        const lr = p.life / p.maxLife;
+   797→        p.sway += p.swaySpeed;
+   798→        p.x += p.speedX + Math.sin(p.sway) * 0.8;
+   799→        p.y += p.speedY;
+   800→        p.rotation += p.rotationSpeed + Math.sin(p.sway) * 0.01;
+   801→        if (lr < 0.1) p.opacity = lr / 0.1 * 0.4;
+   802→        else if (lr > 0.8) p.opacity *= 0.97;
+   803→        drawPetal(ctx, p.x, p.y, p.size, p.rotation, p.color, p.opacity);
+   804→        return true;
+   805→      });
+   806→
+   807→      // ── Hearts ──
+   808→      heartsRef.current = heartsRef.current.filter(heart => {
+   809→        if (!('x' in heart)) return false;
+   810→        heart.life++;
+   811→        if (heart.life >= heart.maxLife) return false;
+   812→        const lr = heart.life / heart.maxLife;
+   813→        if (heart.type === 'floating') {
+   814→          heart.y += heart.speedY;
+   815→          heart.x += heart.speedX + Math.sin(heart.life * 0.015) * 0.4;
+   816→          const dx = heart.x - m.x; const dy = heart.y - m.y;
+   817→          const dist = Math.sqrt(dx * dx + dy * dy);
+   818→          if (dist < 120 && dist > 0) { heart.x += (dx / dist) * 2; heart.y += (dy / dist) * 2; }
+   819→          if (lr < 0.08) heart.opacity = lr / 0.08 * (0.25 + Math.random() * 0.35);
+   820→          else if (lr > 0.75) heart.opacity *= 0.98;
+   821→        } else if (heart.type === 'trail') {
+   822→          heart.y += heart.speedY - 0.6; heart.x += heart.speedX;
+   823→          heart.opacity = (1 - lr) * 0.7; heart.size *= 1.004;
+   824→        } else if (heart.type === 'burst') {
+   825→          heart.speedX *= 0.95; heart.speedY *= 0.95;
+   826→          heart.x += heart.speedX; heart.y += heart.speedY;
+   827→          heart.opacity = (1 - lr) * 0.85; heart.size *= 0.995;
+   828→        } else if (heart.type === 'ring') {
+   829→          heart.speedX *= 0.94; heart.speedY *= 0.94;
+   830→          heart.x += heart.speedX; heart.y += heart.speedY;
+   831→          heart.speedY += 0.05; // gravity
+   832→          heart.opacity = (1 - lr) * 0.9; heart.size *= 0.998;
+   833→        }
+   834→        heart.rotation += heart.rotationSpeed;
+   835→        drawHeart(ctx, heart.x, heart.y, heart.size, heart.rotation, heart.color, heart.opacity);
+   836→        return true;
+   837→      });
+   838→
+   839→      // ── Sparkles ──
+   840→      sparklesRef.current = sparklesRef.current.filter(sp => {
+   841→        sp.life++;
+   842→        if (sp.life >= sp.maxLife) return false;
+   843→        sp.x += sp.speedX; sp.y += sp.speedY;
+   844→        sp.speedX *= 0.95; sp.speedY *= 0.95;
+   845→        sp.opacity = 1 - sp.life / sp.maxLife;
+   846→        drawSparkle(ctx, sp);
+   847→        return true;
+   848→      });
+   849→
+   850→      // ── Confetti ──
+   851→      confettiRef.current = confettiRef.current.filter(c => {
+   852→        c.life++;
+   853→        if (c.life >= c.maxLife) return false;
+   854→        const lr = c.life / c.maxLife;
+   855→        c.speedY += 0.12; // gravity
+   856→        c.speedX *= 0.99;
+   857→        c.x += c.speedX;
+   858→        c.y += c.speedY;
+   859→        c.rotation += c.rotationSpeed;
+   860→        c.opacity = lr > 0.7 ? (1 - lr) / 0.3 : 1;
+   861→
+   862→        ctx.save();
+   863→        ctx.globalAlpha = c.opacity;
+   864→        ctx.translate(c.x, c.y);
+   865→        ctx.rotate(c.rotation);
+   866→        ctx.fillStyle = c.color;
+   867→
+   868→        if (c.shape === 'rect') {
+   869→          ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+   870→        } else if (c.shape === 'circle') {
+   871→          ctx.beginPath();
+   872→          ctx.arc(0, 0, c.size / 2, 0, Math.PI * 2);
+   873→          ctx.fill();
+   874→        } else {
+   875→          drawMiniHeart(ctx, 0, 0, c.size * 0.5, c.color, c.opacity);
+   876→        }
+   877→        ctx.restore();
+   878→        return true;
+   879→      });
+   880→
+   881→      // ── Constellation Lines ──
+   882→      const floatingHearts = heartsRef.current.filter(h => h.type === 'floating' && 'x' in h);
+   883→      ctx.save();
+   884→      for (let i = 0; i < floatingHearts.length; i++) {
+   885→        for (let j = i + 1; j < floatingHearts.length; j++) {
+   886→          const a = floatingHearts[i]; const b = floatingHearts[j];
+   887→          const dx = a.x - b.x; const dy = a.y - b.y;
+   888→          const dist = Math.sqrt(dx * dx + dy * dy);
+   889→          if (dist < 120 && dist > 0) {
+   890→            const alpha = (1 - dist / 120) * 0.08 * Math.min(a.opacity, b.opacity);
+   891→            ctx.strokeStyle = `rgba(255,128,171,${alpha})`;
+   892→            ctx.lineWidth = 0.5;
+   893→            ctx.beginPath();
+   894→            ctx.moveTo(a.x, a.y);
+   895→            ctx.lineTo(b.x, b.y);
+   896→            ctx.stroke();
+   897→          }
+   898→        }
+   899→      }
+   900→      ctx.restore();
+   901→
+   902→      // ── Limits ──
+   903→      if (heartsRef.current.length > 250) heartsRef.current = heartsRef.current.slice(-250);
+   904→      if (sparklesRef.current.length > 300) sparklesRef.current = sparklesRef.current.slice(-300);
+   905→      if (petalsRef.current.length > 15) petalsRef.current = petalsRef.current.slice(-15);
+   906→      if (confettiRef.current.length > 200) confettiRef.current = confettiRef.current.slice(-200);
+   907→
+   908→      glowRef.current *= 0.95;
+   909→      animFrameRef.current = requestAnimationFrame(animate);
+   910→    };
+   911→
+   912→    animate();
+   913→
+   914→    return () => {
+   915→      clearTimeout(t1); clearTimeout(t2);
+   916→      window.removeEventListener('resize', resize);
+   917→      window.removeEventListener('mousemove', handleMouseMove);
+   918→      window.removeEventListener('click', handleClick);
+   919→      window.removeEventListener('dblclick', handleDblClick);
+   920→      document.removeEventListener('mouseleave', handleMouseLeave);
+   921→      document.removeEventListener('mouseenter', handleMouseEnter);
+   922→      window.removeEventListener('touchmove', handleTouchMove);
+   923→      window.removeEventListener('touchstart', handleTouchStart);
+   924→      cancelAnimationFrame(animFrameRef.current);
+   925→    };
+   926→  }, [createHeart, createPetal, createSparkle, triggerConfetti]);
+   927→
+   928→  useEffect(() => {
+   929→    if (!showQuote) return;
+   930→    const interval = setInterval(() => setQuoteIdx((prev) => (prev + 1) % LOVE_QUOTES.length), 5000);
+   931→    return () => clearInterval(interval);
+   932→  }, [showQuote]);
+   933→
+   934→  const isTouchDevice = typeof window !== 'undefined' && 'ontouchstart' in window;
+   935→
+   936→  // Keyboard shortcuts
+   937→  useEffect(() => {
+   938→    const handler = (e: KeyboardEvent) => {
+   939→      if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+   940→      if (e.key === 'l' || e.key === 'L') { setLetterOpen((o) => !o); e.preventDefault(); }
+   941→      if (e.key === 'g' || e.key === 'G') { setGalleryOpen((o) => !o); e.preventDefault(); }
+   942→      if (e.key === ' ') {
+   943→        e.preventDefault();
+   944→        const cx = window.innerWidth / 2;
+   945→        const cy = window.innerHeight / 2;
+   946→        for (let i = 0; i < 25; i++) {
+   947→          const h = createHeart('burst', cx, cy);
+   948→          if ('x' in h) heartsRef.current.push(h);
+   949→        }
+   950→        for (let i = 0; i < 15; i++) {
+   951→          sparklesRef.current.push(createSparkle(cx + (Math.random() - 0.5) * 100, cy + (Math.random() - 0.5) * 100));
+   952→        }
+   953→      }
+   954→    };
+   955→    window.addEventListener('keydown', handler);
+   956→    return () => window.removeEventListener('keydown', handler);
+   957→  }, [createHeart, createSparkle]);
+   958→
+   959→  const handleLetterOpen = useCallback(() => {
+   960→    // Burst confetti from center-top of screen
+   961→    const cx = window.innerWidth / 2;
+   962→    const cy = window.innerHeight / 2;
+   963→    triggerConfetti(cx, cy);
+   964→  }, [triggerConfetti]);
+   965→
+   966→  return (
+   967→    <div className="relative min-h-screen w-full overflow-hidden bg-[#08020a] select-none">
+   968→      <canvas ref={canvasRef} className="absolute inset-0 z-0"
+   969→        style={{ cursor: isTouchDevice ? 'default' : 'none' }} />
+   970→
+   971→      {/* Custom Cursor */}
+   972→      {!isTouchDevice && (
+   973→        <div ref={cursorRef} className="pointer-events-none fixed z-[200] will-change-transform"
+   974→          style={{ left: 0, top: 0, width: 24, height: 24, opacity: 0, transition: 'opacity 0.3s ease',
+   975→            filter: 'drop-shadow(0 0 6px rgba(255,23,68,0.6))' }}>
+   976→          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+   977→            <path d="M12 20C12 20 21 12 21 7.5C21 4.18629 18.3137 1.5 15 1.5C13.3431 1.5 11.8746 2.22924 10.8836 3.375C10.8352 3.4302 10.7648 3.4302 10.7164 3.375C9.72536 2.22924 8.25686 1.5 6.5 1.5C3.18629 1.5 0.5 4.18629 0.5 7.5C0.5 12 12 20 12 20Z"
+   978→              fill="#ff1744" fillOpacity="0.85" stroke="#ff80ab" strokeWidth="0.5" />
+   979→          </svg>
+   980→          <div className="absolute inset-0 rounded-full animate-ping" style={{
+   981→            background: 'radial-gradient(circle, rgba(255,23,68,0.3) 0%, transparent 70%)',
+   982→            animationDuration: '1.5s',
+   983→          }} />
+   984→        </div>
+   985→      )}
+   986→
+   987→      {/* Sound Toggle */}
+   988→      <SoundToggle />
+   989→
+   990→      {/* Vignette */}
+   991→      <div className="pointer-events-none fixed inset-0 z-[2]"
+   992→        style={{ background: 'radial-gradient(ellipse at center, transparent 40%, rgba(5,1,3,0.7) 100%)' }} />
+   993→
+   994→      {/* Noise */}
+   995→      <div className="pointer-events-none fixed inset-0 z-[3] opacity-[0.03]" style={{
+   996→        backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
+   997→        backgroundRepeat: 'repeat', backgroundSize: '128px 128px',
+   998→      }} />
+   999→
+  1000→      {/* ── Main Content ── */}
+  1001→      <div className="relative z-10 flex min-h-screen flex-col items-center justify-center px-4">
+  1002→        {mounted && (
+  1003→          <>
+  1004→            <FloatingHeart delay={0} left="8%" size="text-2xl md:text-3xl" />
+  1005→            <FloatingHeart delay={2} left="88%" size="text-xl md:text-2xl" />
+  1006→            <FloatingHeart delay={3.5} left="18%" size="text-lg md:text-xl" />
+  1007→            <FloatingHeart delay={5} left="78%" size="text-2xl md:text-3xl" />
+  1008→            <FloatingHeart delay={1.5} left="4%" size="text-base md:text-lg" />
+  1009→            <FloatingHeart delay={6} left="92%" size="text-xl md:text-2xl" />
+  1010→            <FloatingHeart delay={1} left="45%" size="text-lg" />
+  1011→            <FloatingHeart delay={4} left="65%" size="text-xl" />
+  1012→            <FloatingHeart delay={2.5} left="30%" size="text-base" />
+  1013→            <FloatingHeart delay={7} left="55%" size="text-lg" />
+  1014→            <FloatingHeart delay={8.5} left="72%" size="text-base" />
+  1015→            <FloatingHeart delay={0.8} left="38%" size="text-sm" />
+  1016→          </>
+  1017→        )}
+  1018→
+  1019→        <div className="text-center transition-all duration-1000 ease-out"
+  1020→          style={{ opacity: showContent ? 1 : 0, transform: showContent ? 'translateY(0)' : 'translateY(40px)' }}>
+  1021→          {/* Ambient glow */}
+  1022→          <div className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden>
+  1023→            <div className="w-[400px] h-[250px] md:w-[600px] md:h-[300px] rounded-full" style={{
+  1024→              background: 'radial-gradient(ellipse, rgba(255,23,68,0.08) 0%, rgba(255,64,129,0.04) 40%, transparent 70%)',
+  1025→              filter: 'blur(40px)', animation: 'ambientGlow 4s ease-in-out infinite alternate',
+  1026→            }} />
+  1027→          </div>
+  1028→
+  1029→          <div className="relative">
+  1030→            {/* Top decorative */}
+  1031→            <div className="flex items-center justify-center gap-3 md:gap-4 mb-4 md:mb-6"
+  1032→              style={{ animation: 'fadeInDown 1s ease 0.5s both' }}>
+  1033→              <span className="text-3xl md:text-4xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite' }}>&#10084;&#65039;</span>
+  1034→              <p className="text-rose-300/70 text-xs md:text-sm tracking-[0.35em] uppercase font-light love-font">
+  1035→                para ti, siempre
+  1036→              </p>
+  1037→              <span className="text-3xl md:text-4xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite 0.3s' }}>&#10084;&#65039;</span>
+  1038→            </div>
+  1039→
+  1040→            {/* I Love */}
+  1041→            <h1 className="text-5xl sm:text-6xl md:text-8xl lg:text-9xl font-bold tracking-tight mb-1 md:mb-2"
+  1042→              style={{
+  1043→                fontFamily: "'Playfair Display', Georgia, serif",
+  1044→                background: 'linear-gradient(135deg, #ff1744 0%, #ff4081 25%, #ff80ab 50%, #ff4081 75%, #ff1744 100%)',
+  1045→                backgroundSize: '300% 300%',
+  1046→                WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
+  1047→                animation: 'gradientShift 4s ease infinite, textFloat 3.5s ease-in-out infinite',
+  1048→                filter: 'drop-shadow(0 0 25px rgba(255,23,68,0.4)) drop-shadow(0 0 50px rgba(255,64,129,0.2))',
+  1049→              }}>I Love</h1>
+  1050→
+  1051→            {/* Milena */}
+  1052→            <h1 className="text-6xl sm:text-7xl md:text-9xl lg:text-[11rem] font-black tracking-tight"
+  1053→              style={{
+  1054→                fontFamily: "'Playfair Display', Georgia, serif",
+  1055→                background: 'linear-gradient(135deg, #ffffff 0%, #ffd1dc 20%, #ff80ab 40%, #ffd1dc 60%, #ffffff 80%, #ffd1dc 100%)',
+  1056→                backgroundSize: '300% 300%',
+  1057→                WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
+  1058→                animation: 'gradientShift 3.5s ease infinite, textFloat 3.5s ease-in-out infinite 0.4s',
+  1059→                filter: 'drop-shadow(0 0 35px rgba(255,23,68,0.5)) drop-shadow(0 0 70px rgba(255,64,129,0.3))',
+  1060→                marginTop: '-0.05em', lineHeight: 1,
+  1061→              }}>Milena</h1>
+  1062→
+  1063→            {/* Heartbeat */}
+  1064→            <div className="mt-4 md:mt-6 mb-1">
+  1065→              <HeartbeatLine />
+  1066→            </div>
+  1067→
+  1068→            {/* Rotating quote */}
+  1069→            <div className="h-10 md:h-12 flex items-center justify-center overflow-hidden">
+  1070→              {showQuote && (
+  1071→                <p key={quoteIdx} className="text-rose-200/50 text-xs md:text-sm tracking-[0.15em] italic love-font max-w-md px-4"
+  1072→                  style={{ animation: 'quoteFadeIn 1s ease both' }}>
+  1073→                  &ldquo;{LOVE_QUOTES[quoteIdx]}&rdquo;
+  1074→                </p>
+  1075→              )}
+  1076→            </div>
+  1077→
+  1078→            {/* Days counter */}
+  1079→            <DaysCounter />
+  1080→          </div>
+  1081→
+  1082→          {/* Buttons row */}
+  1083→          <div className="mt-6 md:mt-8 flex flex-col items-center gap-3" style={{ animation: 'fadeInUp 1s ease 2s both' }}>
+  1084→            <div className="flex items-center gap-3">
+  1085→              <button onClick={() => setLetterOpen(true)}
+  1086→                className="group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-500 hover:scale-105 active:scale-95"
+  1087→                style={{
+  1088→                  background: 'linear-gradient(135deg, rgba(255,23,68,0.15), rgba(255,64,129,0.15))',
+  1089→                  border: '1px solid rgba(255,23,68,0.25)', backdropFilter: 'blur(10px)',
+  1090→                }}>
+  1091→                <span className="text-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-12">&#128140;</span>
+  1092→                <span className="text-rose-300/80 text-xs tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
+  1093→                  Carta
+  1094→                </span>
+  1095→                <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+  1096→                  style={{ boxShadow: '0 0 25px rgba(255,23,68,0.2), inset 0 0 25px rgba(255,23,68,0.05)' }} />
+  1097→              </button>
+  1098→              <button onClick={() => setGalleryOpen(true)}
+  1099→                className="group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-500 hover:scale-105 active:scale-95"
+  1100→                style={{
+  1101→                  background: 'linear-gradient(135deg, rgba(255,64,129,0.12), rgba(255,128,171,0.12))',
+  1102→                  border: '1px solid rgba(255,64,129,0.2)', backdropFilter: 'blur(10px)',
+  1103→                }}>
+  1104→                <span className="text-lg transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">&#127912;</span>
+  1105→                <span className="text-rose-300/70 text-xs tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
+  1106→                  Galer&#237;a
+  1107→                </span>
+  1108→                <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+  1109→                  style={{ boxShadow: '0 0 25px rgba(255,64,129,0.15), inset 0 0 25px rgba(255,64,129,0.05)' }} />
+  1110→              </button>
+  1111→            </div>
+  1112→            <MessageEditor />
+  1113→            <p className="text-rose-500/20 text-[8px] md:text-[9px] tracking-[0.2em] uppercase">
+  1114→              L: carta &middot; G: galer&#237;a &middot; espacio: corazones &middot; doble clic: fuegos
+  1115→            </p>
+  1116→          </div>
+  1117→        </div>
+  1118→
+  1119→        {/* Bottom hint */}
+  1120→        <div className="absolute bottom-6 md:bottom-8 left-1/2 -translate-x-1/2 text-center"
+  1121→          style={{ animation: 'fadeInUp 1s ease 2.5s both' }}>
+  1122→          <div className="flex items-center gap-3 justify-center mb-2">
+  1123→            <div className="h-px w-12 bg-gradient-to-r from-transparent to-rose-500/20" />
+  1124→            <p className="text-rose-400/30 text-[10px] md:text-xs tracking-[0.2em] uppercase">
+  1125→              mueve el cursor &middot; haz clic &middot; siente el amor
+  1126→            </p>
+  1127→            <div className="h-px w-12 bg-gradient-to-l from-transparent to-rose-500/20" />
+  1128→          </div>
+  1129→          <div className="flex justify-center gap-2">
+  1130→            {['&#9829;', '&#9829;', '&#9829;'].map((h, i) => (
+  1131→              <span key={i} className="text-rose-500/20 text-xs" dangerouslySetInnerHTML={{ __html: h }}
+  1132→                style={{ animation: `softPulse 2.5s ease-in-out infinite ${i * 0.4}s` }} />
+  1133→            ))}
+  1134→          </div>
+  1135→        </div>
+  1136→      </div>
+  1137→
+  1138→      <LoveLetterModal open={letterOpen} onClose={() => setLetterOpen(false)} onOpen={handleLetterOpen} />
+  1139→      <GalleryModal open={galleryOpen} onClose={() => setGalleryOpen(false)} />
+  1140→
+  1141→      <style jsx global>{`
+  1142→        @keyframes gradientShift { 0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%} }
+  1143→        @keyframes textFloat { 0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)} }
+  1144→        @keyframes heartBeat { 0%,100%{transform:scale(1)}14%{transform:scale(1.25)}28%{transform:scale(1)}42%{transform:scale(1.15)}56%{transform:scale(1)} }
+  1145→        @keyframes fadeInUp { from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)} }
+  1146→        @keyframes fadeInDown { from{opacity:0;transform:translateY(-15px)}to{opacity:1;transform:translateY(0)} }
+  1147→        @keyframes ambientGlow { 0%{opacity:0.6;transform:scale(0.9)}100%{opacity:1;transform:scale(1.1)} }
+  1148→        @keyframes softPulse { 0%,100%{opacity:0.2;transform:scale(1)}50%{opacity:0.5;transform:scale(1.15)} }
+  1149→        @keyframes quoteFadeIn { 0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)} }
+  1150→        @keyframes floatUpCSS {
+  1151→          0%{transform:translateY(0) translateX(0) rotate(0deg) scale(0.5);opacity:0}
+  1152→          5%{opacity:0.5}50%{transform:translateY(-50vh) translateX(25px) rotate(180deg) scale(0.85);opacity:0.35}
+  1153→          95%{opacity:0.05}100%{transform:translateY(-110vh) translateX(-15px) rotate(360deg) scale(1);opacity:0}
+  1154→        }
+  1155→        .love-font { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif; }
+  1156→        @media (max-width: 640px) {
+  1157→          h1 { filter: drop-shadow(0 0 12px rgba(255,23,68,0.4)) drop-shadow(0 0 25px rgba(255,64,129,0.2)) !important; }
+  1158→        }
+  1159→        ::-webkit-scrollbar { width: 0; height: 0; }
+  1160→      `}</style>
+  1161→    </div>
+  1162→  );
+  1163→}
+  1164→
+  1165→/* ═══════════════════════════════════════════
+  1166→   Floating Heart (CSS)
+  1167→   ═══════════════════════════════════════════ */
+  1168→function FloatingHeart({ delay, left, size }: { delay: number; left: string; size: string }) {
+  1169→  const hearts = ['&#128149;', '&#128151;', '&#128152;', '&#9829;', '&#128158;', '&#129507;'];
+  1170→  const idx = Math.floor(delay * 2) % hearts.length;
+  1171→  return (
+  1172→    <div className="fixed z-[4] pointer-events-none" style={{
+  1173→      left, bottom: '-40px', fontSize: '1.2rem',
+  1174→      animation: `floatUpCSS ${10 + delay * 1.8}s ease-in-out infinite`,
+  1175→      animationDelay: `${delay}s`, opacity: 0,
+  1176→    }}>
+  1177→      <span className={size} dangerouslySetInnerHTML={{ __html: hearts[idx] }} />
+  1178→    </div>
+  1179→  );
+  1180→}
