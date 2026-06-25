@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useCallback, useState } from 'react';
+import { GalleryModal } from '@/components/love/GalleryModal';
+import { MessageEditor } from '@/components/love/MessageEditor';
 
 /* ═══════════════════════════════════════════
    Types
@@ -332,6 +334,7 @@ function HeartbeatLine() {
    ═══════════════════════════════════════════ */
 function DaysCounter() {
   const [days, setDays] = useState(0);
+  const [timeStr, setTimeStr] = useState('');
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -352,6 +355,18 @@ function DaysCounter() {
     return () => clearInterval(interval);
   }, [visible]);
 
+  // Live time ticker
+  useEffect(() => {
+    if (!visible) return;
+    const tick = () => {
+      const now = new Date();
+      setTimeStr(now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
+    };
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [visible]);
+
   if (!visible) return null;
 
   return (
@@ -367,6 +382,9 @@ function DaysCounter() {
         }}>{days.toLocaleString()}</span>
         <span className="text-rose-300/50 text-xs md:text-sm love-font">d\u00edas</span>
       </div>
+      {timeStr && (
+        <p className="text-rose-500/20 text-[10px] tracking-[0.15em] tabular-nums mt-0.5 love-font">{timeStr}</p>
+      )}
     </div>
   );
 }
@@ -459,6 +477,7 @@ export default function LovePage() {
   const glowRef = useRef(0);
   const [mounted, setMounted] = useState(false);
   const [letterOpen, setLetterOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const [quoteIdx, setQuoteIdx] = useState(0);
   const [showContent, setShowContent] = useState(false);
   const [showQuote, setShowQuote] = useState(false);
@@ -859,6 +878,27 @@ export default function LovePage() {
         return true;
       });
 
+      // ── Constellation Lines ──
+      const floatingHearts = heartsRef.current.filter(h => h.type === 'floating' && 'x' in h);
+      ctx.save();
+      for (let i = 0; i < floatingHearts.length; i++) {
+        for (let j = i + 1; j < floatingHearts.length; j++) {
+          const a = floatingHearts[i]; const b = floatingHearts[j];
+          const dx = a.x - b.x; const dy = a.y - b.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          if (dist < 120 && dist > 0) {
+            const alpha = (1 - dist / 120) * 0.08 * Math.min(a.opacity, b.opacity);
+            ctx.strokeStyle = `rgba(255,128,171,${alpha})`;
+            ctx.lineWidth = 0.5;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+      }
+      ctx.restore();
+
       // ── Limits ──
       if (heartsRef.current.length > 250) heartsRef.current = heartsRef.current.slice(-250);
       if (sparklesRef.current.length > 300) sparklesRef.current = sparklesRef.current.slice(-300);
@@ -892,6 +932,29 @@ export default function LovePage() {
   }, [showQuote]);
 
   const isTouchDevice = typeof window !== 'undefined' && 'ontouchstart' in window;
+
+  // Keyboard shortcuts
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+      if (e.key === 'l' || e.key === 'L') { setLetterOpen((o) => !o); e.preventDefault(); }
+      if (e.key === 'g' || e.key === 'G') { setGalleryOpen((o) => !o); e.preventDefault(); }
+      if (e.key === ' ') {
+        e.preventDefault();
+        const cx = window.innerWidth / 2;
+        const cy = window.innerHeight / 2;
+        for (let i = 0; i < 25; i++) {
+          const h = createHeart('burst', cx, cy);
+          if ('x' in h) heartsRef.current.push(h);
+        }
+        for (let i = 0; i < 15; i++) {
+          sparklesRef.current.push(createSparkle(cx + (Math.random() - 0.5) * 100, cy + (Math.random() - 0.5) * 100));
+        }
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [createHeart, createSparkle]);
 
   const handleLetterOpen = useCallback(() => {
     // Burst confetti from center-top of screen
@@ -1018,21 +1081,37 @@ export default function LovePage() {
 
           {/* Buttons row */}
           <div className="mt-6 md:mt-8 flex flex-col items-center gap-3" style={{ animation: 'fadeInUp 1s ease 2s both' }}>
-            <button onClick={() => setLetterOpen(true)}
-              className="group relative inline-flex items-center gap-2 px-6 py-3 rounded-full transition-all duration-500 hover:scale-105 active:scale-95"
-              style={{
-                background: 'linear-gradient(135deg, rgba(255,23,68,0.15), rgba(255,64,129,0.15))',
-                border: '1px solid rgba(255,23,68,0.25)', backdropFilter: 'blur(10px)',
-              }}>
-              <span className="text-xl transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-12">&#128140;</span>
-              <span className="text-rose-300/80 text-sm tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
-                Abrir Carta
-              </span>
-              <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
-                style={{ boxShadow: '0 0 30px rgba(255,23,68,0.2), inset 0 0 30px rgba(255,23,68,0.05)' }} />
-            </button>
-            <p className="text-rose-500/25 text-[9px] md:text-[10px] tracking-widest uppercase">
-              doble clic para fuegos artificiales
+            <div className="flex items-center gap-3">
+              <button onClick={() => setLetterOpen(true)}
+                className="group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-500 hover:scale-105 active:scale-95"
+                style={{
+                  background: 'linear-gradient(135deg, rgba(255,23,68,0.15), rgba(255,64,129,0.15))',
+                  border: '1px solid rgba(255,23,68,0.25)', backdropFilter: 'blur(10px)',
+                }}>
+                <span className="text-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-12">&#128140;</span>
+                <span className="text-rose-300/80 text-xs tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
+                  Carta
+                </span>
+                <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+                  style={{ boxShadow: '0 0 25px rgba(255,23,68,0.2), inset 0 0 25px rgba(255,23,68,0.05)' }} />
+              </button>
+              <button onClick={() => setGalleryOpen(true)}
+                className="group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-500 hover:scale-105 active:scale-95"
+                style={{
+                  background: 'linear-gradient(135deg, rgba(255,64,129,0.12), rgba(255,128,171,0.12))',
+                  border: '1px solid rgba(255,64,129,0.2)', backdropFilter: 'blur(10px)',
+                }}>
+                <span className="text-lg transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">&#127912;</span>
+                <span className="text-rose-300/70 text-xs tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
+                  Galer&#237;a
+                </span>
+                <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+                  style={{ boxShadow: '0 0 25px rgba(255,64,129,0.15), inset 0 0 25px rgba(255,64,129,0.05)' }} />
+              </button>
+            </div>
+            <MessageEditor />
+            <p className="text-rose-500/20 text-[8px] md:text-[9px] tracking-[0.2em] uppercase">
+              L: carta &middot; G: galer&#237;a &middot; espacio: corazones &middot; doble clic: fuegos
             </p>
           </div>
         </div>
@@ -1057,6 +1136,7 @@ export default function LovePage() {
       </div>
 
       <LoveLetterModal open={letterOpen} onClose={() => setLetterOpen(false)} onOpen={handleLetterOpen} />
+      <GalleryModal open={galleryOpen} onClose={() => setGalleryOpen(false)} />
 
       <style jsx global>{`
         @keyframes gradientShift { 0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%} }
