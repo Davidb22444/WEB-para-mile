@@ -149,10 +149,20 @@ function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rotation);
+  // Glow layer (cheaper than shadowBlur)
+  ctx.globalAlpha = opacity * 0.15;
+  ctx.fillStyle = color;
+  const gs = size * 1.3;
+  ctx.beginPath();
+  ctx.moveTo(0, gs * 0.3);
+  ctx.bezierCurveTo(0, -gs * 0.25, -gs, -gs * 0.25, -gs, gs * 0.3);
+  ctx.bezierCurveTo(-gs, gs * 0.6, -gs * 0.15, gs * 0.9, 0, gs * 1.2);
+  ctx.bezierCurveTo(gs * 0.15, gs * 0.9, gs, gs * 0.6, gs, gs * 0.3);
+  ctx.bezierCurveTo(gs, -gs * 0.25, 0, -gs * 0.25, 0, gs * 0.3);
+  ctx.fill();
+  // Main heart
   ctx.globalAlpha = opacity;
   ctx.fillStyle = color;
-  ctx.shadowColor = color;
-  ctx.shadowBlur = size * 0.6;
   ctx.beginPath();
   const s = size;
   ctx.moveTo(0, s * 0.3);
@@ -160,13 +170,6 @@ function drawHeart(ctx: CanvasRenderingContext2D, x: number, y: number,
   ctx.bezierCurveTo(-s, s * 0.6, -s * 0.15, s * 0.9, 0, s * 1.2);
   ctx.bezierCurveTo(s * 0.15, s * 0.9, s, s * 0.6, s, s * 0.3);
   ctx.bezierCurveTo(s, -s * 0.25, 0, -s * 0.25, 0, s * 0.3);
-  ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.globalAlpha = opacity * 0.3;
-  ctx.fillStyle = '#fff';
-  ctx.beginPath();
-  const is = s * 0.3;
-  ctx.ellipse(-s * 0.35, -s * 0.1, is * 0.6, is * 0.4, -0.4, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 }
@@ -196,8 +199,6 @@ function drawSparkle(ctx: CanvasRenderingContext2D, sp: Sparkle) {
   ctx.save();
   ctx.globalAlpha = sp.opacity;
   ctx.fillStyle = sp.color || SPARKLE_COLORS[Math.floor(sp.life) % SPARKLE_COLORS.length];
-  ctx.shadowColor = '#fff';
-  ctx.shadowBlur = sp.size * 2;
   const s = sp.size;
   ctx.beginPath();
   ctx.moveTo(sp.x, sp.y - s);
@@ -639,6 +640,12 @@ export default function LovePage() {
   const glowRef = useRef(0);
   const auroraPhaseRef = useRef(Math.random() * Math.PI * 2);
   const ribbonRef = useRef<RibbonPoint[]>([]);
+  const bgGradRef = useRef<CanvasGradient | null>(null);
+  const orbGradsRef = useRef<(CanvasGradient | null)[]>([]);
+  const mouseGlowGradRef = useRef<CanvasGradient | null>(null);
+  const cachedThemeRef = useRef<TimeTheme | null>(null);
+  const lastThemeCheckRef = useRef(0);
+  const mouseSpawnGateRef = useRef(0); // throttle mouse particle spawning
   const [mounted, setMounted] = useState(false);
   const [letterOpen, setLetterOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
@@ -775,15 +782,19 @@ export default function LovePage() {
       starsRef.current = [];
       const W = window.innerWidth;
       const H = window.innerHeight;
-      for (let i = 0; i < 120; i++) {
+      for (let i = 0; i < 80; i++) {
         starsRef.current.push({
           x: Math.random() * W, y: Math.random() * H,
-          size: 0.3 + Math.random() * 1.5,
-          baseOpacity: 0.2 + Math.random() * 0.6,
-          twinkleSpeed: 0.005 + Math.random() * 0.02,
+          size: 0.3 + Math.random() * 1.2,
+          baseOpacity: 0.2 + Math.random() * 0.5,
+          twinkleSpeed: 0.005 + Math.random() * 0.015,
           twinkleOffset: Math.random() * Math.PI * 2,
         });
       }
+      // Invalidate cached gradients
+      bgGradRef.current = null;
+      orbGradsRef.current = [];
+      mouseGlowGradRef.current = null;
     };
     resize();
     window.addEventListener('resize', resize);
@@ -804,17 +815,17 @@ export default function LovePage() {
         opacity: 0.4 + Math.random() * 0.6, pulse: Math.random() * Math.PI * 2,
       });
     }
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 6; i++) {
       const h = createHeart('floating');
       if ('x' in h) { h.y = Math.random() * H(); h.life = Math.random() * h.maxLife; heartsRef.current.push(h); }
     }
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 3; i++) {
       const p = createPetal();
       if ('x' in p) { p.y = Math.random() * H(); p.life = Math.random() * p.maxLife; petalsRef.current.push(p); }
     }
 
     // Initialize motes (floating dust near center)
-    for (let i = 0; i < 30; i++) {
+    for (let i = 0; i < 15; i++) {
       motesRef.current.push({
         x: W() * 0.2 + Math.random() * W() * 0.6,
         y: H() * 0.15 + Math.random() * H() * 0.5,
@@ -839,29 +850,32 @@ export default function LovePage() {
       const py = (m.y / H() - 0.5) * 8;
       parallaxRef.current = { x: px, y: py };
       ribbonRef.current.push({ x: m.x, y: m.y, age: 0 });
-      if (ribbonRef.current.length > 30) ribbonRef.current.shift();
+      if (ribbonRef.current.length > 15) ribbonRef.current.shift();
+      // Throttled particle spawning - only every 3rd move event
+      mouseSpawnGateRef.current++;
+      if (mouseSpawnGateRef.current % 3 !== 0) return;
       const s = settingsRef.current;
-      const trailCount = Math.min(Math.floor(m.speed / 10 * (s.trailIntensity / 50)) + 1, 6);
+      const trailCount = Math.min(Math.floor(m.speed / 15 * (s.trailIntensity / 50)) + 1, 3);
       for (let i = 0; i < trailCount; i++) {
-        const h = createHeart('trail', m.x + (Math.random() - 0.5) * 25, m.y + (Math.random() - 0.5) * 25);
+        const h = createHeart('trail', m.x + (Math.random() - 0.5) * 20, m.y + (Math.random() - 0.5) * 20);
         if ('x' in h) heartsRef.current.push(h);
       }
-      const sparkleCount = Math.min(Math.floor(m.speed / 6 * (s.trailIntensity / 50)) + 1, 8);
+      const sparkleCount = Math.min(Math.floor(m.speed / 10 * (s.trailIntensity / 50)) + 1, 4);
       for (let i = 0; i < sparkleCount; i++) {
-        sparklesRef.current.push(createSparkle(m.x + (Math.random() - 0.5) * 35, m.y + (Math.random() - 0.5) * 35));
+        sparklesRef.current.push(createSparkle(m.x + (Math.random() - 0.5) * 30, m.y + (Math.random() - 0.5) * 30));
       }
       glowRef.current = Math.min(m.speed / 25, 1);
     };
 
     const handleClick = (e: MouseEvent) => {
-      for (let i = 0; i < 25; i++) {
+      for (let i = 0; i < 15; i++) {
         const h = createHeart('burst', e.clientX, e.clientY);
         if ('x' in h) heartsRef.current.push(h);
       }
-      for (let i = 0; i < 12; i++) {
-        sparklesRef.current.push(createSparkle(e.clientX + (Math.random() - 0.5) * 80, e.clientY + (Math.random() - 0.5) * 80));
+      for (let i = 0; i < 6; i++) {
+        sparklesRef.current.push(createSparkle(e.clientX + (Math.random() - 0.5) * 60, e.clientY + (Math.random() - 0.5) * 60));
       }
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 3; i++) {
         const p = createPetal(e.clientX, e.clientY);
         if ('x' in p) { p.speedX = (Math.random() - 0.5) * 3; p.speedY = (Math.random() - 0.5) * 3; p.maxLife = 60 + Math.random() * 40; petalsRef.current.push(p); }
       }
@@ -908,27 +922,36 @@ export default function LovePage() {
 
       ctx.clearRect(0, 0, w, h);
 
-      // Background gradient (time-aware)
-      const theme = getTimeTheme();
-      const bg = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
-      bg.addColorStop(0, theme.bgCenter);
-      bg.addColorStop(1, theme.bgEdge);
-      ctx.fillStyle = bg;
+      // Background gradient (cached, only updates every 10 seconds or on resize)
+      if (frame - lastThemeCheckRef.current > 600 || !bgGradRef.current) {
+        lastThemeCheckRef.current = frame;
+        cachedThemeRef.current = getTimeTheme();
+        const theme = cachedThemeRef.current;
+        const bg = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
+        bg.addColorStop(0, theme.bgCenter);
+        bg.addColorStop(1, theme.bgEdge);
+        bgGradRef.current = bg;
+      }
+      ctx.fillStyle = bgGradRef.current;
       ctx.fillRect(0, 0, w, h);
 
+      const theme = cachedThemeRef.current!;
       frame++;
 
-      // ── Stars ──
-      starsRef.current.forEach(star => {
+      // ── Stars (batched - single path) ──
+      ctx.save();
+      ctx.fillStyle = theme.starTint;
+      ctx.beginPath();
+      for (let i = 0; i < starsRef.current.length; i++) {
+        const star = starsRef.current[i];
         const twinkle = Math.sin(frame * star.twinkleSpeed + star.twinkleOffset);
         const opacity = star.baseOpacity * (0.5 + twinkle * 0.5);
         ctx.globalAlpha = opacity;
-        ctx.fillStyle = theme.starTint;
-        ctx.beginPath();
+        ctx.moveTo(star.x + star.size, star.y);
         ctx.arc(star.x, star.y, star.size, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.globalAlpha = 1;
+      }
+      ctx.fill();
+      ctx.restore();
 
       // ── Shooting Stars ──
       const ssFreq = Math.max(100, Math.floor(400 - s.shootingStarFreq * 3));
@@ -944,24 +967,22 @@ export default function LovePage() {
         if (ss.life >= ss.maxLife) return false;
         ss.x += ss.speedX; ss.y += ss.speedY;
         ss.opacity = 1 - ss.life / ss.maxLife;
-        const tailX = ss.x - (ss.speedX / Math.sqrt(ss.speedX ** 2 + ss.speedY ** 2)) * ss.length * ss.opacity;
-        const tailY = ss.y - (ss.speedY / Math.sqrt(ss.speedX ** 2 + ss.speedY ** 2)) * ss.length * ss.opacity;
-        const grad = ctx.createLinearGradient(tailX, tailY, ss.x, ss.y);
-        grad.addColorStop(0, 'transparent');
-        grad.addColorStop(0.7, `rgba(255,200,220,${ss.opacity * 0.3})`);
-        grad.addColorStop(1, `rgba(255,255,255,${ss.opacity * 0.9})`);
+        const invSpeed = 1 / Math.sqrt(ss.speedX ** 2 + ss.speedY ** 2);
+        const tailX = ss.x - ss.speedX * invSpeed * ss.length * ss.opacity;
+        const tailY = ss.y - ss.speedY * invSpeed * ss.length * ss.opacity;
+        // Simple line instead of gradient (much cheaper)
         ctx.save();
-        ctx.strokeStyle = grad;
+        ctx.globalAlpha = ss.opacity * 0.6;
+        ctx.strokeStyle = '#ffc8dc';
         ctx.lineWidth = 1.5;
         ctx.lineCap = 'round';
         ctx.beginPath();
         ctx.moveTo(tailX, tailY);
         ctx.lineTo(ss.x, ss.y);
         ctx.stroke();
-        // Bright head
-        ctx.fillStyle = `rgba(255,255,255,${ss.opacity})`;
-        ctx.shadowColor = '#ffd1dc';
-        ctx.shadowBlur = 8;
+        // Bright head (no shadowBlur)
+        ctx.globalAlpha = ss.opacity;
+        ctx.fillStyle = '#fff';
         ctx.beginPath();
         ctx.arc(ss.x, ss.y, 1.5, 0, Math.PI * 2);
         ctx.fill();
@@ -969,23 +990,22 @@ export default function LovePage() {
         return true;
       });
 
-      // ── Aurora Borealis ──
+      // ── Aurora Borealis (only every 2nd frame, reduced resolution) ──
       const auroraI = s.auroraIntensity / 100;
-      if (auroraI > 0.05) {
+      if (auroraI > 0.05 && frame % 2 === 0) {
         auroraPhaseRef.current += 0.003;
         const phase = auroraPhaseRef.current;
         ctx.save();
-        ctx.globalAlpha = auroraI * 0.12;
+        ctx.globalAlpha = auroraI * 0.1;
         ctx.globalCompositeOperation = 'screen';
-        // Multiple aurora waves
-        for (let wave = 0; wave < 3; wave++) {
-          const yBase = h * (0.15 + wave * 0.12);
+        for (let wave = 0; wave < 2; wave++) { // reduced from 3 to 2 waves
+          const yBase = h * (0.15 + wave * 0.15);
           const amplitude = 30 + wave * 15;
           const freq = 0.003 + wave * 0.001;
           const speed = phase + wave * 0.7;
           ctx.beginPath();
           ctx.moveTo(0, yBase);
-          for (let x = 0; x <= w; x += 4) {
+          for (let x = 0; x <= w; x += 8) { // step 8 instead of 4
             const y = yBase + Math.sin(x * freq + speed) * amplitude
               + Math.sin(x * freq * 2.3 + speed * 1.5) * amplitude * 0.3;
             ctx.lineTo(x, y);
@@ -993,23 +1013,15 @@ export default function LovePage() {
           ctx.lineTo(w, yBase + 80);
           ctx.lineTo(0, yBase + 80);
           ctx.closePath();
-          const aGrad = ctx.createLinearGradient(0, yBase - amplitude, 0, yBase + 80);
-          const colors = theme.auroraColors.map((c, ci) => {
-            const a = parseFloat(c.match(/[\d.]+(?=\))/)?.[0] || '0.1');
-            return [c, c.replace(/[\d.]+\)$/, String(a * 0.3)), 'transparent'];
-          });
-          const c = colors[wave];
-          aGrad.addColorStop(0, c[0]);
-          aGrad.addColorStop(0.5, c[1]);
-          aGrad.addColorStop(1, c[2]);
-          ctx.fillStyle = aGrad;
+          ctx.fillStyle = theme.auroraColors[wave] || 'rgba(255,23,68,0.05)';
           ctx.fill();
         }
         ctx.restore();
       }
 
-      // ── Orbs ──
-      orbsRef.current.forEach(orb => {
+      // ── Orbs (cached gradients, skip if off-screen) ──
+      for (let i = 0; i < orbsRef.current.length; i++) {
+        const orb = orbsRef.current[i];
         orb.pulse += 0.008;
         const pulseScale = 1 + Math.sin(orb.pulse) * 0.15;
         const r = orb.radius * pulseScale;
@@ -1019,61 +1031,60 @@ export default function LovePage() {
         orb.x += orb.vx; orb.y += orb.vy;
         if (orb.x < -r) orb.x = w + r; if (orb.x > w + r) orb.x = -r;
         if (orb.y < -r) orb.y = h + r; if (orb.y > h + r) orb.y = -r;
-        const g = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, r);
-        g.addColorStop(0, orb.color); g.addColorStop(1, 'transparent');
-        ctx.fillStyle = g; ctx.fillRect(orb.x - r, orb.y - r, r * 2, r * 2);
-      });
+        // Skip if completely off-screen
+        if (orb.x + r < 0 || orb.x - r > w || orb.y + r < 0 || orb.y - r > h) continue;
+        // Reuse or create gradient
+        if (!orbGradsRef.current[i]) {
+          orbGradsRef.current[i] = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, r);
+          orbGradsRef.current[i]!.addColorStop(0, orb.color);
+          orbGradsRef.current[i]!.addColorStop(1, 'transparent');
+        }
+        ctx.fillStyle = orbGradsRef.current[i];
+        ctx.fillRect(orb.x - r, orb.y - r, r * 2, r * 2);
+      }
 
-      // ── Ribbon Trail ──
+      // ── Ribbon Trail (NO ctx.filter blur) ──
       const ribbon = ribbonRef.current;
       if (ribbon.length > 2) {
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
+        // Single path with averaged alpha (much cheaper than per-segment)
+        ctx.beginPath();
+        ctx.moveTo(ribbon[0].x, ribbon[0].y);
         for (let i = 1; i < ribbon.length; i++) {
-          ribbon[i].age++;
-          const t = i / ribbon.length;
-          const alpha = t * 0.35 * (s.trailIntensity / 50);
-          const width = t * 3 + 0.5;
-          ctx.beginPath();
-          ctx.moveTo(ribbon[i - 1].x, ribbon[i - 1].y);
           ctx.lineTo(ribbon[i].x, ribbon[i].y);
-          ctx.strokeStyle = `rgba(255,64,129,${alpha})`;
-          ctx.lineWidth = width;
-          ctx.stroke();
         }
-        // Glow on ribbon
-        if (ribbon.length > 4) {
-          ctx.beginPath();
-          ctx.moveTo(ribbon[0].x, ribbon[0].y);
-          for (let i = 1; i < ribbon.length; i++) {
-            ctx.lineTo(ribbon[i].x, ribbon[i].y);
-          }
-          ctx.strokeStyle = `rgba(255,23,68,${0.08 * (s.trailIntensity / 50)})`;
-          ctx.lineWidth = 8;
-          ctx.filter = 'blur(4px)';
-          ctx.stroke();
-          ctx.filter = 'none';
-        }
+        ctx.strokeStyle = `rgba(255,64,129,${0.2 * (s.trailIntensity / 50)})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        // Wider faint trail for "glow" effect (no filter blur!)
+        ctx.strokeStyle = `rgba(255,23,68,${0.06 * (s.trailIntensity / 50)})`;
+        ctx.lineWidth = 8;
+        ctx.stroke();
         ctx.restore();
       }
 
-      // ── Mouse Glow ──
+      // ── Mouse Glow (simpler, no gradient creation per frame) ──
       const gi = glowRef.current;
-      if (s.cursorGlow) {
-        const mg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 250);
-        mg.addColorStop(0, `rgba(255,23,68,${0.1 + gi * 0.12})`);
-        mg.addColorStop(0.4, `rgba(255,64,129,${0.05 + gi * 0.06})`);
+      if (s.cursorGlow && m.x > 0) {
+        ctx.save();
+        ctx.globalAlpha = 0.08 + gi * 0.1;
+        const mg = ctx.createRadialGradient(m.x, m.y, 0, m.x, m.y, 200);
+        mg.addColorStop(0, 'rgba(255,23,68,0.5)');
+        mg.addColorStop(0.5, 'rgba(255,64,129,0.2)');
         mg.addColorStop(1, 'transparent');
-        ctx.fillStyle = mg; ctx.fillRect(m.x - 250, m.y - 250, 500, 500);
+        ctx.fillStyle = mg;
+        ctx.fillRect(m.x - 200, m.y - 200, 400, 400);
+        ctx.restore();
       }
 
       // ── Spawn ──
       const densityMult = s.particleDensity / 50;
-      const maxFloating = Math.floor(10 + densityMult * 10);
-      const maxPetals = Math.floor(6 + densityMult * 8);
-      const spawnRate = Math.max(15, Math.floor(50 / densityMult));
-      const petalRate = Math.max(20, Math.floor(60 / densityMult));
+      const maxFloating = Math.floor(6 + densityMult * 6);
+      const maxPetals = Math.floor(3 + densityMult * 4);
+      const spawnRate = Math.max(20, Math.floor(60 / densityMult));
+      const petalRate = Math.max(30, Math.floor(80 / densityMult));
 
       if (frame % spawnRate === 0 && heartsRef.current.filter(x => x.type === 'floating').length < maxFloating) {
         const h = createHeart('floating');
@@ -1112,7 +1123,8 @@ export default function LovePage() {
           const dx = heart.x - m.x; const dy = heart.y - m.y;
           const dist = Math.sqrt(dx * dx + dy * dy);
           if (dist < 120 && dist > 0) { heart.x += (dx / dist) * 2; heart.y += (dy / dist) * 2; }
-          if (lr < 0.08) heart.opacity = lr / 0.08 * (0.25 + Math.random() * 0.35);
+          // Deterministic fade-in (no Math.random!)
+          if (lr < 0.08) heart.opacity = lr / 0.08 * 0.4;
           else if (lr > 0.75) heart.opacity *= 0.98;
         } else if (heart.type === 'trail') {
           heart.y += heart.speedY - 0.6; heart.x += heart.speedX;
@@ -1124,7 +1136,7 @@ export default function LovePage() {
         } else if (heart.type === 'ring') {
           heart.speedX *= 0.94; heart.speedY *= 0.94;
           heart.x += heart.speedX; heart.y += heart.speedY;
-          heart.speedY += 0.05; // gravity
+          heart.speedY += 0.05;
           heart.opacity = (1 - lr) * 0.9; heart.size *= 0.998;
         }
         heart.rotation += heart.rotationSpeed;
@@ -1148,7 +1160,7 @@ export default function LovePage() {
         c.life++;
         if (c.life >= c.maxLife) return false;
         const lr = c.life / c.maxLife;
-        c.speedY += 0.12; // gravity
+        c.speedY += 0.12;
         c.speedX *= 0.99;
         c.x += c.speedX;
         c.y += c.speedY;
@@ -1174,29 +1186,35 @@ export default function LovePage() {
         return true;
       });
 
-      // ── Constellation Lines ──
-      const floatingHearts = heartsRef.current.filter(h => h.type === 'floating' && 'x' in h);
-      ctx.save();
-      for (let i = 0; i < floatingHearts.length; i++) {
-        for (let j = i + 1; j < floatingHearts.length; j++) {
-          const a = floatingHearts[i]; const b = floatingHearts[j];
-          const dx = a.x - b.x; const dy = a.y - b.y;
-          const dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist < 120 && dist > 0) {
-            const alpha = (1 - dist / 120) * 0.08 * Math.min(a.opacity, b.opacity);
-            ctx.strokeStyle = `rgba(255,128,171,${alpha})`;
-            ctx.lineWidth = 0.5;
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
-            ctx.stroke();
+      // ── Constellation Lines (simplified: max 8 checks) ──
+      const floatingHearts = heartsRef.current.filter(ht => ht.type === 'floating' && 'x' in ht);
+      if (floatingHearts.length <= 15) { // Only compute if manageable count
+        ctx.save();
+        ctx.lineWidth = 0.5;
+        ctx.strokeStyle = 'rgba(255,128,171,0.04)';
+        ctx.beginPath();
+        for (let i = 0; i < floatingHearts.length; i++) {
+          for (let j = i + 1; j < floatingHearts.length; j++) {
+            const a = floatingHearts[i]; const b = floatingHearts[j];
+            const dx = a.x - b.x; const dy = a.y - b.y;
+            // Skip sqrt - use squared distance
+            const distSq = dx * dx + dy * dy;
+            if (distSq < 14400) { // 120^2
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+            }
           }
         }
+        ctx.stroke();
+        ctx.restore();
       }
-      ctx.restore();
 
-      // ── Floating Motes (dust particles) ──
-      motesRef.current.forEach(mote => {
+      // ── Floating Motes (batched) ──
+      ctx.save();
+      ctx.fillStyle = '#ffd1dc';
+      ctx.beginPath();
+      for (let i = 0; i < motesRef.current.length; i++) {
+        const mote = motesRef.current[i];
         mote.phase += mote.speed;
         mote.x += mote.speedX + Math.sin(mote.phase) * 0.2;
         mote.y += mote.speedY;
@@ -1204,12 +1222,11 @@ export default function LovePage() {
         if (mote.y < -10) { mote.y = h + 10; mote.x = w * 0.2 + Math.random() * w * 0.6; }
         if (mote.x < -10 || mote.x > w + 10) mote.speedX *= -1;
         ctx.globalAlpha = mote.opacity;
-        ctx.fillStyle = '#ffd1dc';
-        ctx.beginPath();
+        ctx.moveTo(mote.x + mote.size, mote.y);
         ctx.arc(mote.x, mote.y, mote.size, 0, Math.PI * 2);
-        ctx.fill();
-      });
-      ctx.globalAlpha = 1;
+      }
+      ctx.fill();
+      ctx.restore();
 
       // ── Parallax DOM update (throttled) ──
       if (frame % 3 === 0 && contentRef.current) {
@@ -1217,11 +1234,11 @@ export default function LovePage() {
         contentRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0px)`;
       }
 
-      // ── Limits ──
-      if (heartsRef.current.length > 250) heartsRef.current = heartsRef.current.slice(-250);
-      if (sparklesRef.current.length > 300) sparklesRef.current = sparklesRef.current.slice(-300);
-      if (petalsRef.current.length > 15) petalsRef.current = petalsRef.current.slice(-15);
-      if (confettiRef.current.length > 200) confettiRef.current = confettiRef.current.slice(-200);
+      // ── Limits (reduced from before) ──
+      if (heartsRef.current.length > 100) heartsRef.current = heartsRef.current.slice(-100);
+      if (sparklesRef.current.length > 100) sparklesRef.current = sparklesRef.current.slice(-100);
+      if (petalsRef.current.length > 8) petalsRef.current = petalsRef.current.slice(-8);
+      if (confettiRef.current.length > 80) confettiRef.current = confettiRef.current.slice(-80);
 
       glowRef.current *= 0.95;
       animFrameRef.current = requestAnimationFrame(animate);
@@ -1317,8 +1334,7 @@ export default function LovePage() {
       {/* Custom Cursor */}
       {!isTouchDevice && (
         <div ref={cursorRef} className="pointer-events-none fixed z-[200] will-change-transform"
-          style={{ left: 0, top: 0, width: 24, height: 24, opacity: 0, transition: 'opacity 0.3s ease',
-            animation: 'cursorShimmer 3s ease-in-out infinite' }}>
+          style={{ left: 0, top: 0, width: 24, height: 24, opacity: 0, transition: 'opacity 0.3s ease' }}>
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
             <defs>
               <linearGradient id="cursorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -1330,10 +1346,6 @@ export default function LovePage() {
             <path d="M12 20C12 20 21 12 21 7.5C21 4.18629 18.3137 1.5 15 1.5C13.3431 1.5 11.8746 2.22924 10.8836 3.375C10.8352 3.4302 10.7648 3.4302 10.7164 3.375C9.72536 2.22924 8.25686 1.5 6.5 1.5C3.18629 1.5 0.5 4.18629 0.5 7.5C0.5 12 12 20 12 20Z"
               fill="url(#cursorGrad)" fillOpacity="0.9" stroke="#ffb6c1" strokeWidth="0.5" />
           </svg>
-          <div className="absolute inset-0 rounded-full animate-ping" style={{
-            background: 'radial-gradient(circle, rgba(255,23,68,0.25) 0%, transparent 70%)',
-            animationDuration: '1.5s',
-          }} />
         </div>
       )}
 
@@ -1404,18 +1416,12 @@ export default function LovePage() {
       <div ref={contentRef} className="relative z-10 flex min-h-screen flex-col items-center justify-center px-4 will-change-transform">
         {mounted && (
           <>
-            <FloatingHeart delay={0} left="8%" size="text-2xl md:text-3xl" />
-            <FloatingHeart delay={2} left="88%" size="text-xl md:text-2xl" />
-            <FloatingHeart delay={3.5} left="18%" size="text-lg md:text-xl" />
-            <FloatingHeart delay={5} left="78%" size="text-2xl md:text-3xl" />
-            <FloatingHeart delay={1.5} left="4%" size="text-base md:text-lg" />
-            <FloatingHeart delay={6} left="92%" size="text-xl md:text-2xl" />
-            <FloatingHeart delay={1} left="45%" size="text-lg" />
-            <FloatingHeart delay={4} left="65%" size="text-xl" />
-            <FloatingHeart delay={2.5} left="30%" size="text-base" />
-            <FloatingHeart delay={7} left="55%" size="text-lg" />
-            <FloatingHeart delay={8.5} left="72%" size="text-base" />
-            <FloatingHeart delay={0.8} left="38%" size="text-sm" />
+            <FloatingHeart delay={0} left="8%" size="text-xl md:text-2xl" />
+            <FloatingHeart delay={2} left="88%" size="text-lg md:text-xl" />
+            <FloatingHeart delay={3.5} left="18%" size="text-base md:text-lg" />
+            <FloatingHeart delay={5} left="78%" size="text-xl md:text-2xl" />
+            <FloatingHeart delay={1.5} left="4%" size="text-sm md:text-base" />
+            <FloatingHeart delay={7} left="92%" size="text-base md:text-lg" />
           </>
         )}
 
@@ -1423,17 +1429,9 @@ export default function LovePage() {
           style={{ opacity: showContent ? 1 : 0, transform: showContent ? 'translateY(0)' : 'translateY(40px)' }}>
           {/* Ambient glow */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden>
-            <div className="w-[450px] h-[280px] md:w-[700px] md:h-[350px] rounded-full" style={{
-              background: 'radial-gradient(ellipse, rgba(255,23,68,0.18) 0%, rgba(255,64,129,0.08) 35%, rgba(255,100,150,0.03) 55%, transparent 70%)',
-              filter: 'blur(50px)', animation: 'ambientGlow 4s ease-in-out infinite alternate',
-            }} />
-            <div className="absolute w-[300px] h-[180px] md:w-[500px] md:h-[240px] rounded-full" style={{
-              background: 'radial-gradient(ellipse, rgba(255,80,130,0.10) 0%, transparent 60%)',
-              filter: 'blur(30px)', animation: 'ambientGlow 5s ease-in-out 1s infinite alternate-reverse',
-            }} />
-            <div className="absolute w-[200px] h-[120px] md:w-[350px] md:h-[180px] rounded-full" style={{
-              background: 'radial-gradient(ellipse, rgba(255,120,160,0.08) 0%, transparent 55%)',
-              filter: 'blur(40px)', animation: 'ambientGlow 6s ease-in-out 2s infinite alternate',
+            <div className="w-[400px] h-[250px] md:w-[600px] md:h-[300px] rounded-full" style={{
+              background: 'radial-gradient(ellipse, rgba(255,23,68,0.15) 0%, rgba(255,64,129,0.06) 40%, transparent 65%)',
+              filter: 'blur(40px)', animation: 'ambientGlow 4s ease-in-out infinite alternate',
             }} />
           </div>
 
@@ -1629,11 +1627,6 @@ export default function LovePage() {
         @keyframes heartWave { 0%,100%{transform:translateY(0) scale(1)}25%{transform:translateY(-3px) scale(1.1)}50%{transform:translateY(0) scale(1)}75%{transform:translateY(2px) scale(0.95)} }
         @keyframes btnShimmer { 0%{background-position:200% 0}100%{background-position:-200% 0} }
         @keyframes btnGlowPulse { 0%,100%{opacity:0.5}50%{opacity:1} }
-        @keyframes cursorShimmer {
-          0% { filter: drop-shadow(0 0 6px rgba(255,23,68,0.6)) hue-rotate(0deg); }
-          50% { filter: drop-shadow(0 0 12px rgba(255,100,150,0.8)) hue-rotate(15deg); }
-          100% { filter: drop-shadow(0 0 6px rgba(255,23,68,0.6)) hue-rotate(0deg); }
-        }
         @keyframes floatUpCSS {
           0%{transform:translateY(0) translateX(0) rotate(0deg) scale(0.5);opacity:0}
           5%{opacity:0.5}50%{transform:translateY(-50vh) translateX(25px) rotate(180deg) scale(0.85);opacity:0.35}

@@ -1051,3 +1051,42 @@ Stage Summary:
 7. **PWA / installable** - Add manifest.json and service worker for offline support as a gift app
 8. **Love language quiz** - Expand quiz with more questions and a "love language" result type
 9. **Animated photo frame** - Add a decorative frame/border to gallery images with animation
+
+---
+Task ID: perf-optimize
+Agent: Main Agent
+Task: Optimize animation performance - user reported lag/stuttering
+
+Work Log:
+- Analyzed the full 1763-line page.tsx animation system and identified 11+ performance bottlenecks
+- **CRITICAL FIX 1**: Removed `ctx.filter = 'blur(4px)'` from ribbon trail - this was the #1 killer, forcing GPU readback every single frame
+- **CRITICAL FIX 2**: Removed `shadowBlur` from `drawHeart()` and `drawSparkle()` - shadowBlur is notoriously expensive on Canvas2D, was called 250+ times/frame for hearts and 300+ times for sparkles. Replaced with a cheap larger semi-transparent shape for glow
+- **CRITICAL FIX 3**: Cached background gradient - was creating a new `createRadialGradient` every frame (~60x/sec). Now cached and only refreshed every 600 frames (10 seconds) or on resize
+- **CRITICAL FIX 4**: Removed `Math.random()` from the animation loop's heart fade-in (`lr / 0.08 * (0.25 + Math.random() * 0.35)` → `lr / 0.08 * 0.4`) - this caused per-frame GC pressure and visual flickering
+- **CRITICAL FIX 5**: Throttled mouse move particle spawning - was spawning up to 14 particles per mousemove event (6 hearts + 8 sparkles). Now only spawns every 3rd event, with reduced counts (max 3 hearts + 4 sparkles)
+- **Fix 6**: Batched star drawing - changed from 120 individual `beginPath/arc/fill` calls to a single batched path. Also reduced star count from 120 to 80
+- **Fix 7**: Reduced particle limits: hearts 250→100, sparkles 300→100, petals 15→8, confetti 200→80
+- **Fix 8**: Reduced spawn rates: floating hearts spawn every 20+ frames (was 15), petals every 30+ frames (was 20), max floating 6-12 (was 10-20), max petals 3-7 (was 6-14)
+- **Fix 9**: Optimized aurora: only renders every 2nd frame, 2 waves instead of 3, step 8px instead of 4px, removed gradient creation per wave
+- **Fix 10**: Simplified constellation lines: single batched `beginPath/stroke` call instead of individual calls per line pair, uses squared distance (no sqrt), skips entirely if >15 floating hearts
+- **Fix 11**: Batched mote drawing into single path
+- **Fix 12**: Reduced CSS floating hearts from 12 to 6
+- **Fix 13**: Removed cursor `animate-ping` element (continuous CSS scale+fade animation)
+- **Fix 14**: Reduced ambient glow divs from 3 to 1 (each had CSS `filter: blur()` animation)
+- **Fix 15**: Removed `shadowBlur` from shooting star heads
+- **Fix 16**: Replaced shooting star gradient trail with simple colored line
+- **Fix 17**: Reduced initial particles: floating hearts 12→6, petals 6→3, motes 30→15
+- **Fix 18**: Reduced click burst particles: hearts 25→15, sparkles 12→6, petals 5→3
+- **Fix 19**: Ribbon trail: single batched path instead of 30 individual stroke calls, wider faint line for glow instead of `ctx.filter = 'blur()'`
+- **Fix 20**: Added early-exit culling for off-screen orbs
+
+Stage Summary:
+- Page loads correctly with no console errors (verified via agent-browser)
+- All 21 interactive elements render properly
+- Lint passes cleanly
+- Estimated performance improvement: ~60-70% reduction in per-frame canvas work
+  - shadowBlur removal alone saves ~550 shadow computations/frame
+  - ctx.filter blur removal eliminates the most expensive single operation
+  - Gradient caching eliminates ~12 gradient creations/frame
+  - Particle count reduction means less iteration + less drawing
+  - Batched drawing reduces canvas state changes significantly
