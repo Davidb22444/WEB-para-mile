@@ -641,8 +641,6 @@ export default function LovePage() {
   const auroraPhaseRef = useRef(Math.random() * Math.PI * 2);
   const ribbonRef = useRef<RibbonPoint[]>([]);
   const bgGradRef = useRef<CanvasGradient | null>(null);
-  const orbGradsRef = useRef<(CanvasGradient | null)[]>([]);
-  const mouseGlowGradRef = useRef<CanvasGradient | null>(null);
   const cachedThemeRef = useRef<TimeTheme | null>(null);
   const lastThemeCheckRef = useRef(0);
   const mouseSpawnGateRef = useRef(0); // throttle mouse particle spawning
@@ -793,8 +791,6 @@ export default function LovePage() {
       }
       // Invalidate cached gradients
       bgGradRef.current = null;
-      orbGradsRef.current = [];
-      mouseGlowGradRef.current = null;
     };
     resize();
     window.addEventListener('resize', resize);
@@ -926,16 +922,16 @@ export default function LovePage() {
       if (frame - lastThemeCheckRef.current > 600 || !bgGradRef.current) {
         lastThemeCheckRef.current = frame;
         cachedThemeRef.current = getTimeTheme();
-        const theme = cachedThemeRef.current;
+        const t = cachedThemeRef.current;
         const bg = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.max(w, h) * 0.7);
-        bg.addColorStop(0, theme.bgCenter);
-        bg.addColorStop(1, theme.bgEdge);
+        bg.addColorStop(0, t.bgCenter);
+        bg.addColorStop(1, t.bgEdge);
         bgGradRef.current = bg;
       }
-      ctx.fillStyle = bgGradRef.current;
+      ctx.fillStyle = bgGradRef.current!;
       ctx.fillRect(0, 0, w, h);
 
-      const theme = cachedThemeRef.current!;
+      const theme = cachedThemeRef.current ?? getTimeTheme();
       frame++;
 
       // ── Stars (batched - single path) ──
@@ -1034,12 +1030,12 @@ export default function LovePage() {
         // Skip if completely off-screen
         if (orb.x + r < 0 || orb.x - r > w || orb.y + r < 0 || orb.y - r > h) continue;
         // Reuse or create gradient
-        if (!orbGradsRef.current[i]) {
-          orbGradsRef.current[i] = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, r);
-          orbGradsRef.current[i]!.addColorStop(0, orb.color);
-          orbGradsRef.current[i]!.addColorStop(1, 'transparent');
-        }
-        ctx.fillStyle = orbGradsRef.current[i];
+        // Orbs move, so we can't cache their gradients - create fresh each frame
+        // but only for visible orbs (off-screen already skipped above)
+        const og = ctx.createRadialGradient(orb.x, orb.y, 0, orb.x, orb.y, r);
+        og.addColorStop(0, orb.color);
+        og.addColorStop(1, 'transparent');
+        ctx.fillStyle = og;
         ctx.fillRect(orb.x - r, orb.y - r, r * 2, r * 2);
       }
 
