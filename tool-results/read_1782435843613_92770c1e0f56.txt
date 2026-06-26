@@ -1,0 +1,508 @@
+     1→  1230→      document.removeEventListener('mouseleave', handleMouseLeave);
+     2→  1231→      document.removeEventListener('mouseenter', handleMouseEnter);
+     3→  1232→      window.removeEventListener('touchmove', handleTouchMove);
+     4→  1233→      window.removeEventListener('touchstart', handleTouchStart);
+     5→  1234→      cancelAnimationFrame(animFrameRef.current);
+     6→  1235→    };
+     7→  1236→  }, [createHeart, createPetal, createSparkle, triggerConfetti]);
+     8→  1237→
+     9→  1238→  useEffect(() => {
+    10→  1239→    if (!showQuote) return;
+    11→  1240→    const interval = setInterval(() => setQuoteIdx((prev) => (prev + 1) % LOVE_QUOTES.length), 5000);
+    12→  1241→    return () => clearInterval(interval);
+    13→  1242→  }, [showQuote]);
+    14→  1243→
+    15→  1244→  const isTouchDevice = typeof window !== 'undefined' && 'ontouchstart' in window;
+    16→  1245→
+    17→  1246→  const handleLetterOpen = useCallback(() => {
+    18→  1247→    // Burst confetti from center-top of screen
+    19→  1248→    const cx = window.innerWidth / 2;
+    20→  1249→    const cy = window.innerHeight / 2;
+    21→  1250→    triggerConfetti(cx, cy);
+    22→  1251→  }, [triggerConfetti]);
+    23→  1252→
+    24→  1253→  // Screenshot download
+    25→  1254→  const handleDownload = useCallback(() => {
+    26→  1255→    const canvas = canvasRef.current;
+    27→  1256→    if (!canvas) return;
+    28→  1257→    const link = document.createElement('a');
+    29→  1258→    link.download = 'i-love-milena.png';
+    30→  1259→    link.href = canvas.toDataURL('image/png');
+    31→  1260→    link.click();
+    32→  1261→  }, []);
+    33→  1262→
+    34→  1263→  // Fullscreen toggle
+    35→  1264→  const toggleFullscreen = useCallback(() => {
+    36→  1265→    if (!document.fullscreenElement) {
+    37→  1266→      document.documentElement.requestFullscreen().then(() => setIsFullscreen(true)).catch(() => {});
+    38→  1267→    } else {
+    39→  1268→      document.exitFullscreen().then(() => setIsFullscreen(false)).catch(() => {});
+    40→  1269→    }
+    41→  1270→  }, []);
+    42→  1271→
+    43→  1272→  useEffect(() => {
+    44→  1273→    const handler = (e: KeyboardEvent) => {
+    45→  1274→      if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
+    46→  1275→      if (e.key === 'l' || e.key === 'L') { setLetterOpen((o) => !o); e.preventDefault(); }
+    47→  1276→      if (e.key === 'g' || e.key === 'G') { setGalleryOpen((o) => !o); e.preventDefault(); }
+    48→  1277→      if (e.key === 's' || e.key === 'S') { setSettingsOpen((o) => !o); e.preventDefault(); }
+    49→  1278→      if (e.key === 't' || e.key === 'T') { setTimelineOpen((o) => !o); e.preventDefault(); }
+    50→  1279→      if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); e.preventDefault(); }
+    51→  1280→      if (e.key === 'Escape') { setLetterOpen(false); setGalleryOpen(false); setSettingsOpen(false); setTimelineOpen(false); }
+    52→  1281→      if (e.key === ' ') {
+    53→  1282→        e.preventDefault();
+    54→  1283→        const cx = window.innerWidth / 2;
+    55→  1284→        const cy = window.innerHeight / 2;
+    56→  1285→        for (let i = 0; i < 25; i++) {
+    57→  1286→          const h = createHeart('burst', cx, cy);
+    58→  1287→          if ('x' in h) heartsRef.current.push(h);
+    59→  1288→        }
+    60→  1289→        for (let i = 0; i < 15; i++) {
+    61→  1290→          sparklesRef.current.push(createSparkle(cx + (Math.random() - 0.5) * 100, cy + (Math.random() - 0.5) * 100));
+    62→  1291→        }
+    63→  1292→      }
+    64→  1293→    };
+    65→  1294→    window.addEventListener('keydown', handler);
+    66→  1295→    return () => window.removeEventListener('keydown', handler);
+    67→  1296→  }, [createHeart, createSparkle, toggleFullscreen]);
+    68→  1297→
+    69→  1298→  useEffect(() => {
+    70→  1299→    const handler = () => setIsFullscreen(!!document.fullscreenElement);
+    71→  1300→    document.addEventListener('fullscreenchange', handler);
+    72→  1301→    return () => document.removeEventListener('fullscreenchange', handler);
+    73→  1302→  }, []);
+    74→  1303→
+    75→  1304→  return (
+    76→  1305→    <div className="relative min-h-screen w-full overflow-hidden bg-[#08020a] select-none">
+    77→  1306→      <canvas ref={canvasRef} className="absolute inset-0 z-0"
+    78→  1307→        style={{ cursor: isTouchDevice ? 'default' : 'none' }} />
+    79→  1308→
+    80→  1309→      {/* Custom Cursor */}
+    81→  1310→      {!isTouchDevice && (
+    82→  1311→        <div ref={cursorRef} className="pointer-events-none fixed z-[200] will-change-transform"
+    83→  1312→          style={{ left: 0, top: 0, width: 24, height: 24, opacity: 0, transition: 'opacity 0.3s ease',
+    84→  1313→            animation: 'cursorShimmer 3s ease-in-out infinite' }}>
+    85→  1314→          <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+    86→  1315→            <defs>
+    87→  1316→              <linearGradient id="cursorGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+    88→  1317→                <stop offset="0%" stopColor="#ff1744" />
+    89→  1318→                <stop offset="50%" stopColor="#ff6090" />
+    90→  1319→                <stop offset="100%" stopColor="#ff1744" />
+    91→  1320→              </linearGradient>
+    92→  1321→            </defs>
+    93→  1322→            <path d="M12 20C12 20 21 12 21 7.5C21 4.18629 18.3137 1.5 15 1.5C13.3431 1.5 11.8746 2.22924 10.8836 3.375C10.8352 3.4302 10.7648 3.4302 10.7164 3.375C9.72536 2.22924 8.25686 1.5 6.5 1.5C3.18629 1.5 0.5 4.18629 0.5 7.5C0.5 12 12 20 12 20Z"
+    94→  1323→              fill="url(#cursorGrad)" fillOpacity="0.9" stroke="#ffb6c1" strokeWidth="0.5" />
+    95→  1324→          </svg>
+    96→  1325→          <div className="absolute inset-0 rounded-full animate-ping" style={{
+    97→  1326→            background: 'radial-gradient(circle, rgba(255,23,68,0.25) 0%, transparent 70%)',
+    98→  1327→            animationDuration: '1.5s',
+    99→  1328→          }} />
+   100→  1329→        </div>
+   101→  1330→      )}
+   102→  1331→
+   103→  1332→      {/* Sound Toggle */}
+   104→  1333→      <SoundToggle />
+   105→  1334→
+   106→  1335→      {/* Top-right control cluster */}
+   107→  1336→      <div className={`absolute top-4 right-4 z-20 flex items-center gap-2 transition-opacity duration-500 ${isFullscreen ? 'opacity-0 pointer-events-none' : ''}`}>
+   108→  1337→        {/* Settings Button */}
+   109→  1338→        <button onClick={() => setSettingsOpen(true)} aria-label="Ajustes"
+   110→  1339→          className="w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
+   111→  1340→          style={{
+   112→  1341→            background: 'rgba(255,23,68,0.08)',
+   113→  1342→            border: '1px solid rgba(255,23,68,0.15)',
+   114→  1343→            backdropFilter: 'blur(12px)',
+   115→  1344→            boxShadow: '0 0 20px rgba(255,23,68,0.05), inset 0 0 10px rgba(255,23,68,0.03)',
+   116→  1345→          }}>
+   117→  1346→          <span className="text-sm text-rose-300/50 group-hover:text-rose-200/80 transition-colors duration-300" style={{ transition: 'transform 500ms ease' }}>&#9881;</span>
+   118→  1347→          <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/50 text-[8px] tracking-wider uppercase whitespace-nowrap transition-all duration-300 love-font pointer-events-none">
+   119→  1348→            Ajustes
+   120→  1349→          </span>
+   121→  1350→        </button>
+   122→  1351→      </div>
+   123→  1352→
+   124→  1353→      {/* Top-left control cluster */}
+   125→  1354→      <div className={`absolute top-4 left-4 z-20 flex items-center gap-2 transition-opacity duration-500 ${isFullscreen ? 'opacity-0 pointer-events-none' : ''}`}>
+   126→  1355→        {/* Download Button */}
+   127→  1356→        <button onClick={handleDownload} aria-label="Descargar captura"
+   128→  1357→          className="w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
+   129→  1358→          style={{
+   130→  1359→            background: 'rgba(255,23,68,0.08)',
+   131→  1360→            border: '1px solid rgba(255,23,68,0.15)',
+   132→  1361→            backdropFilter: 'blur(12px)',
+   133→  1362→            boxShadow: '0 0 20px rgba(255,23,68,0.05), inset 0 0 10px rgba(255,23,68,0.03)',
+   134→  1363→          }}>
+   135→  1364→          <span className="text-sm text-rose-300/50 group-hover:text-rose-200/80 transition-colors duration-300">&#128247;</span>
+   136→  1365→          <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/50 text-[8px] tracking-wider uppercase whitespace-nowrap transition-all duration-300 love-font pointer-events-none">
+   137→  1366→            Captura
+   138→  1367→          </span>
+   139→  1368→        </button>
+   140→  1369→        {/* Fullscreen Button */}
+   141→  1370→        <button onClick={toggleFullscreen} aria-label={isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}
+   142→  1371→          className="w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group relative"
+   143→  1372→          style={{
+   144→  1373→            background: 'rgba(255,23,68,0.08)',
+   145→  1374→            border: '1px solid rgba(255,23,68,0.15)',
+   146→  1375→            backdropFilter: 'blur(12px)',
+   147→  1376→            boxShadow: '0 0 20px rgba(255,23,68,0.05), inset 0 0 10px rgba(255,23,68,0.03)',
+   148→  1377→          }}>
+   149→  1378→          <span className="text-sm text-rose-300/50 group-hover:text-rose-200/80 transition-colors duration-300">{isFullscreen ? '\u29C9' : '\u26F6'}</span>
+   150→  1379→          <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/50 text-[8px] tracking-wider uppercase whitespace-nowrap transition-all duration-300 love-font pointer-events-none">
+   151→  1380→            {isFullscreen ? 'Salir' : 'Inmersi\u00f3n'}
+   152→  1381→          </span>
+   153→  1382→        </button>
+   154→  1383→      </div>
+   155→  1384→
+   156→  1385→      {/* Vignette */}
+   157→  1386→      <div className="pointer-events-none fixed inset-0 z-[2]"
+   158→  1387→        style={{ background: 'radial-gradient(ellipse at center, transparent 40%, rgba(5,1,3,0.7) 100%)' }} />
+   159→  1388→
+   160→  1389→      {/* Noise */}
+   161→  1390→      <div className="pointer-events-none fixed inset-0 z-[3] opacity-[0.03]" style={{
+   162→  1391→        backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
+   163→  1392→        backgroundRepeat: 'repeat', backgroundSize: '128px 128px',
+   164→  1393→      }} />
+   165→  1394→
+   166→  1395→      {/* ── Main Content ── */}
+   167→  1396→      <div ref={contentRef} className="relative z-10 flex min-h-screen flex-col items-center justify-center px-4 will-change-transform">
+   168→  1397→        {mounted && (
+   169→  1398→          <>
+   170→  1399→            <FloatingHeart delay={0} left="8%" size="text-2xl md:text-3xl" />
+   171→  1400→            <FloatingHeart delay={2} left="88%" size="text-xl md:text-2xl" />
+   172→  1401→            <FloatingHeart delay={3.5} left="18%" size="text-lg md:text-xl" />
+   173→  1402→            <FloatingHeart delay={5} left="78%" size="text-2xl md:text-3xl" />
+   174→  1403→            <FloatingHeart delay={1.5} left="4%" size="text-base md:text-lg" />
+   175→  1404→            <FloatingHeart delay={6} left="92%" size="text-xl md:text-2xl" />
+   176→  1405→            <FloatingHeart delay={1} left="45%" size="text-lg" />
+   177→  1406→            <FloatingHeart delay={4} left="65%" size="text-xl" />
+   178→  1407→            <FloatingHeart delay={2.5} left="30%" size="text-base" />
+   179→  1408→            <FloatingHeart delay={7} left="55%" size="text-lg" />
+   180→  1409→            <FloatingHeart delay={8.5} left="72%" size="text-base" />
+   181→  1410→            <FloatingHeart delay={0.8} left="38%" size="text-sm" />
+   182→  1411→          </>
+   183→  1412→        )}
+   184→  1413→
+   185→  1414→        <div className="text-center transition-all duration-1000 ease-out"
+   186→  1415→          style={{ opacity: showContent ? 1 : 0, transform: showContent ? 'translateY(0)' : 'translateY(40px)' }}>
+   187→  1416→          {/* Ambient glow */}
+   188→  1417→          <div className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden>
+   189→  1418→            <div className="w-[450px] h-[280px] md:w-[700px] md:h-[350px] rounded-full" style={{
+   190→  1419→              background: 'radial-gradient(ellipse, rgba(255,23,68,0.10) 0%, rgba(255,64,129,0.05) 35%, rgba(255,100,150,0.02) 55%, transparent 70%)',
+   191→  1420→              filter: 'blur(50px)', animation: 'ambientGlow 4s ease-in-out infinite alternate',
+   192→  1421→            }} />
+   193→  1422→            <div className="absolute w-[300px] h-[180px] md:w-[500px] md:h-[240px] rounded-full" style={{
+   194→  1423→              background: 'radial-gradient(ellipse, rgba(255,80,130,0.06) 0%, transparent 60%)',
+   195→  1424→              filter: 'blur(30px)', animation: 'ambientGlow 5s ease-in-out 1s infinite alternate-reverse',
+   196→  1425→            }} />
+   197→  1426→          </div>
+   198→  1427→
+   199→  1428→          <div className="relative">
+   200→  1429→            {/* Top decorative */}
+   201→  1430→            <div className="flex items-center justify-center gap-3 md:gap-5 mb-5 md:mb-8 pointer-events-none"
+   202→  1431→              style={{ animation: 'fadeInDown 1s ease 0.5s both' }}>
+   203→  1432→              <div className="h-px w-8 md:w-14 bg-gradient-to-r from-transparent to-rose-400/25" />
+   204→  1433→              <span className="text-xl md:text-2xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite', filter: 'drop-shadow(0 0 8px rgba(255,23,68,0.4))' }}>&#10084;&#65039;</span>
+   205→  1434→              <p className="text-rose-200/70 text-[10px] md:text-xs tracking-[0.4em] uppercase font-light love-font"
+   206→  1435→                style={{ textShadow: '0 0 20px rgba(255,64,129,0.2)' }}>
+   207→  1436→                para ti, siempre
+   208→  1437→              </p>
+   209→  1438→              {timeLabel && (
+   210→  1439→                <span className="text-rose-300/30 text-[8px] md:text-[9px] tracking-[0.25em] uppercase ml-1 px-2 py-0.5 rounded-full"
+   211→  1440→                  style={{ background: 'rgba(255,23,68,0.06)', border: '1px solid rgba(255,23,68,0.08)' }}>{timeLabel}</span>
+   212→  1441→              )}
+   213→  1442→              <span className="text-xl md:text-2xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite 0.3s', filter: 'drop-shadow(0 0 8px rgba(255,23,68,0.4))' }}>&#10084;&#65039;</span>
+   214→  1443→              <div className="h-px w-8 md:w-14 bg-gradient-to-l from-transparent to-rose-400/25" />
+   215→  1444→            </div>
+   216→  1445→
+   217→  1446→            {/* I Love */}
+   218→  1447→            <h1 className="text-5xl sm:text-6xl md:text-8xl lg:text-9xl font-bold tracking-tight mb-2 md:mb-3"
+   219→  1448→              style={{
+   220→  1449→                fontFamily: "'Playfair Display', Georgia, serif",
+   221→  1450→                background: 'linear-gradient(135deg, #ff2d55 0%, #ff4081 20%, #ff80ab 40%, #ffd1dc 50%, #ff80ab 60%, #ff4081 80%, #ff2d55 100%)',
+   222→  1451→                backgroundSize: '400% 400%',
+   223→  1452→                WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
+   224→  1453→                animation: 'gradientShift 5s ease infinite, textFloat 3.5s ease-in-out infinite',
+   225→  1454→                filter: 'drop-shadow(0 0 30px rgba(255,23,68,0.5)) drop-shadow(0 0 60px rgba(255,64,129,0.25)) drop-shadow(0 0 90px rgba(255,100,150,0.1))',
+   226→  1455→              }}>I Love</h1>
+   227→  1456→
+   228→  1457→            {/* Decorative divider between I Love and Milena */}
+   229→  1458→            <div className="flex items-center justify-center gap-2.5 mb-1 md:mb-2" style={{ animation: 'fadeInUp 0.8s ease 0.6s both' }}>
+   230→  1459→              <div className="h-px w-5 md:w-10 bg-gradient-to-r from-transparent to-rose-400/30" />
+   231→  1460→              <span className="text-rose-400/40 text-[10px] md:text-xs" style={{ animation: 'heartBeat 1.2s ease-in-out infinite' }}>&#9829;</span>
+   232→  1461→              <div className="h-px w-5 md:w-10 bg-gradient-to-l from-transparent to-rose-400/30" />
+   233→  1462→            </div>
+   234→  1463→
+   235→  1464→            {/* Milena */}
+   236→  1465→            <CharReveal text="Milena" visible={showMilena}
+   237→  1466→              baseStyle={{
+   238→  1467→                fontFamily: "'Playfair Display', Georgia, serif",
+   239→  1468→                background: 'linear-gradient(135deg, #ffffff 0%, #ffe0e8 15%, #ffb6c8 30%, #ffd1dc 45%, #ffffff 55%, #ffc1d6 70%, #ffd1dc 85%, #ffffff 100%)',
+   240→  1469→                backgroundSize: '400% 400%',
+   241→  1470→                WebkitBackgroundClip: 'text', backgroundClip: 'text',
+   242→  1471→                animation: 'gradientShift 4s ease infinite',
+   243→  1472→                filter: 'drop-shadow(0 0 40px rgba(255,23,68,0.55)) drop-shadow(0 0 80px rgba(255,64,129,0.35)) drop-shadow(0 0 120px rgba(255,100,150,0.15))',
+   244→  1473→                marginTop: '-0.05em', lineHeight: 1,
+   245→  1474→                fontSize: 'clamp(3.5rem, 10vw, 11rem)',
+   246→  1475→                fontWeight: 900, letterSpacing: '-0.02em',
+   247→  1476→              }}
+   248→  1477→              delay={800} stagger={70} />
+   249→  1478→
+   250→  1479→            {/* Heartbeat */}
+   251→  1480→            <div className="mt-4 md:mt-6 mb-1">
+   252→  1481→              <HeartbeatLine />
+   253→  1482→            </div>
+   254→  1483→
+   255→  1484→            {/* Rotating quote */}
+   256→  1485→            <div className="h-10 md:h-14 flex items-center justify-center overflow-hidden relative pointer-events-none">
+   257→  1486→              {showQuote && (
+   258→  1487→                <p key={quoteIdx} className="text-rose-100/55 text-xs md:text-sm tracking-[0.18em] italic love-font max-w-md px-4"
+   259→  1488→                  style={{
+   260→  1489→                    animation: 'quoteSlideIn 1.2s cubic-bezier(0.16, 1, 0.3, 1) both',
+   261→  1490→                    textShadow: '0 0 15px rgba(255,64,129,0.15)',
+   262→  1491→                  }}>
+   263→  1492→                  &ldquo;{LOVE_QUOTES[quoteIdx]}&rdquo;
+   264→  1493→                </p>
+   265→  1494→              )}
+   266→  1495→            </div>
+   267→  1496→
+   268→  1497→            {/* Days counter */}
+   269→  1498→            <DaysCounter />
+   270→  1499→          </div>
+   271→  1500→
+   272→  1501→          {/* Buttons row */}
+   273→  1502→          <div className="mt-10 md:mt-14 flex flex-col items-center gap-3.5" style={{ animation: 'fadeInUp 1s ease 2s both' }}>
+   274→  1503→            <div className="flex items-center gap-3 flex-wrap justify-center">
+   275→  1504→              <MagneticButton onClick={() => setLetterOpen(true)}
+   276→  1505→                style={{
+   277→  1506→                  background: 'linear-gradient(135deg, rgba(255,23,68,0.15), rgba(255,64,129,0.15))',
+   278→  1507→                  border: '1px solid rgba(255,23,68,0.25)', backdropFilter: 'blur(10px)',
+   279→  1508→                }}>
+   280→  1509→                <span className="text-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-12">&#128140;</span>
+   281→  1510→                <span className="text-rose-300/80 text-xs tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
+   282→  1511→                  Carta
+   283→  1512→                </span>
+   284→  1513→                <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+   285→  1514→                  style={{ boxShadow: '0 0 25px rgba(255,23,68,0.2), inset 0 0 25px rgba(255,23,68,0.05)' }} />
+   286→  1515→              </MagneticButton>
+   287→  1516→              <MagneticButton onClick={() => setGalleryOpen(true)}
+   288→  1517→                style={{
+   289→  1518→                  background: 'linear-gradient(135deg, rgba(255,64,129,0.12), rgba(255,128,171,0.12))',
+   290→  1519→                  border: '1px solid rgba(255,64,129,0.2)', backdropFilter: 'blur(10px)',
+   291→  1520→                }}>
+   292→  1521→                <span className="text-lg transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">&#127912;</span>
+   293→  1522→                <span className="text-rose-300/70 text-xs tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
+   294→  1523→                  Galer&#237;a
+   295→  1524→                </span>
+   296→  1525→                <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+   297→  1526→                  style={{ boxShadow: '0 0 25px rgba(255,64,129,0.15), inset 0 0 25px rgba(255,64,129,0.05)' }} />
+   298→  1527→              </MagneticButton>
+   299→  1528→              <MagneticButton onClick={() => setTimelineOpen(true)}
+   300→  1529→                style={{
+   301→  1530→                  background: 'linear-gradient(135deg, rgba(255,182,193,0.12), rgba(255,105,135,0.12))',
+   302→  1531→                  border: '1px solid rgba(255,105,135,0.2)', backdropFilter: 'blur(10px)',
+   303→  1532→                }}>
+   304→  1533→                <span className="text-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">&#9203;</span>
+   305→  1534→                <span className="text-rose-300/70 text-xs tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
+   306→  1535→                  Timeline
+   307→  1536→                </span>
+   308→  1537→                <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
+   309→  1538→                  style={{ boxShadow: '0 0 25px rgba(255,105,135,0.15), inset 0 0 25px rgba(255,105,135,0.05)' }} />
+   310→  1539→              </MagneticButton>
+   311→  1540→            </div>
+   312→  1541→            <PoemGenerator />
+   313→  1542→            <MessageEditor />
+   314→  1543→            <ReasonsLove />
+   315→  1544→            <LoveQuiz />
+   316→  1545→            <WishUponStar />
+   317→  1546→            <DateNightGenerator />
+   318→  1547→            <FortuneCookie />
+   319→  1548→            <LoveLock />
+   320→  1549→            <LoveMemory />
+   321→  1550→            <LoveThermometer />
+   322→  1551→            <LoveNotes />
+   323→  1552→          </div>
+   324→  1553→        </div>
+   325→  1554→
+   326→  1555→        {/* Bottom hint */}
+   327→  1556→        <div className="absolute bottom-5 md:bottom-7 left-1/2 -translate-x-1/2 text-center pointer-events-none"
+   328→  1557→          style={{ animation: 'fadeInUp 1s ease 2.5s both' }}>
+   329→  1558→          <div className="flex items-center gap-2.5 justify-center mb-2.5 relative">
+   330→  1559→            <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-8 rounded-full pointer-events-none" style={{
+   331→  1560→              background: 'radial-gradient(ellipse, rgba(255,64,129,0.08) 0%, transparent 70%)',
+   332→  1561→              animation: 'hintGlow 3s ease-in-out infinite',
+   333→  1562→            }} />
+   334→  1563→            <div className="h-px w-10 md:w-16 bg-gradient-to-r from-transparent to-rose-400/20" />
+   335→  1564→            <svg width="10" height="10" viewBox="0 0 10 10" className="opacity-30">
+   336→  1565→              <path d="M5 0L6 4L10 5L6 6L5 10L4 6L0 5L4 4Z" fill="#ff80ab"/>
+   337→  1566→            </svg>
+   338→  1567→            <p className="text-rose-200/40 text-[10px] md:text-xs tracking-[0.22em] uppercase love-font relative"
+   339→  1568→              style={{ textShadow: '0 0 12px rgba(255,64,129,0.15)' }}>
+   340→  1569→              mueve el cursor &middot; haz clic &middot; siente el amor
+   341→  1570→            </p>
+   342→  1571→            <svg width="10" height="10" viewBox="0 0 10 10" className="opacity-30">
+   343→  1572→              <path d="M5 0L6 4L10 5L6 6L5 10L4 6L0 5L4 4Z" fill="#ff80ab"/>
+   344→  1573→            </svg>
+   345→  1574→            <div className="h-px w-10 md:w-16 bg-gradient-to-l from-transparent to-rose-400/20" />
+   346→  1575→          </div>
+   347→  1576→          <div className="flex justify-center gap-2.5">
+   348→  1577→            {['&#9829;', '&#9829;', '&#9829;', '&#9829;', '&#9829;'].map((h, i) => (
+   349→  1578→              <span key={i} className="text-rose-400/25 text-[10px] md:text-xs" dangerouslySetInnerHTML={{ __html: h }}
+   350→  1579→                style={{ animation: `heartWave 2s ease-in-out infinite ${i * 0.15}s`, transformOrigin: 'center bottom' }}></span>
+   351→  1580→            ))}
+   352→  1581→          </div>
+   353→  1582→        </div>
+   354→  1583→      </div>
+   355→  1584→
+   356→  1585→      <LoveLetterModal open={letterOpen} onClose={() => setLetterOpen(false)} onOpen={handleLetterOpen} />
+   357→  1586→      <GalleryModal open={galleryOpen} onClose={() => setGalleryOpen(false)} />
+   358→  1587→      <LoveTimeline open={timelineOpen} onClose={() => setTimelineOpen(false)} />
+   359→  1588→      <SettingsPanel open={settingsOpen} onClose={() => setSettingsOpen(false)} settings={settings} onChange={setSettings} />
+   360→  1589→
+   361→  1590→      <style jsx global>{`
+   362→  1591→        @keyframes gradientShift { 0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%} }
+   363→  1592→        @keyframes textFloat { 0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)} }
+   364→  1593→        @keyframes heartBeat { 0%,100%{transform:scale(1)}14%{transform:scale(1.25)}28%{transform:scale(1)}42%{transform:scale(1.15)}56%{transform:scale(1)} }
+   365→  1594→        @keyframes fadeInUp { from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)} }
+   366→  1595→        @keyframes fadeInDown { from{opacity:0;transform:translateY(-15px)}to{opacity:1;transform:translateY(0)} }
+   367→  1596→        @keyframes ambientGlow { 0%{opacity:0.6;transform:scale(0.9)}100%{opacity:1;transform:scale(1.1)} }
+   368→  1597→        @keyframes softPulse { 0%,100%{opacity:0.2;transform:scale(1)}50%{opacity:0.5;transform:scale(1.15)} }
+   369→  1598→        @keyframes quoteFadeIn { 0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)} }
+   370→  1599→        @keyframes quoteSlideIn { 0%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:translateY(0)} }
+   371→  1600→        @keyframes musicPulse { 0%,100%{transform:scale(1);opacity:0.9}50%{transform:scale(1.1);opacity:1} }
+   372→  1601→        @keyframes daysGlowPulse { 0%,100%{opacity:0.5;transform:scale(0.95)}50%{opacity:1;transform:scale(1.1)} }
+   373→  1602→        @keyframes hintGlow { 0%,100%{opacity:0.3}50%{opacity:0.8} }
+   374→  1603→        @keyframes heartWave { 0%,100%{transform:translateY(0) scale(1)}25%{transform:translateY(-3px) scale(1.1)}50%{transform:translateY(0) scale(1)}75%{transform:translateY(2px) scale(0.95)} }
+   375→  1604→        @keyframes btnShimmer { 0%{background-position:200% 0}100%{background-position:-200% 0} }
+   376→  1605→        @keyframes btnGlowPulse { 0%,100%{opacity:0.5}50%{opacity:1} }
+   377→  1606→        @keyframes cursorShimmer {
+   378→  1607→          0% { filter: drop-shadow(0 0 6px rgba(255,23,68,0.6)) hue-rotate(0deg); }
+   379→  1608→          50% { filter: drop-shadow(0 0 12px rgba(255,100,150,0.8)) hue-rotate(15deg); }
+   380→  1609→          100% { filter: drop-shadow(0 0 6px rgba(255,23,68,0.6)) hue-rotate(0deg); }
+   381→  1610→        }
+   382→  1611→        @keyframes floatUpCSS {
+   383→  1612→          0%{transform:translateY(0) translateX(0) rotate(0deg) scale(0.5);opacity:0}
+   384→  1613→          5%{opacity:0.5}50%{transform:translateY(-50vh) translateX(25px) rotate(180deg) scale(0.85);opacity:0.35}
+   385→  1614→          95%{opacity:0.05}100%{transform:translateY(-110vh) translateX(-15px) rotate(360deg) scale(1);opacity:0}
+   386→  1615→        }
+   387→  1616→        .love-font { font-family: 'Playfair Display', Georgia, 'Times New Roman', serif; }
+   388→  1617→        .milena-char { transition: filter 0.3s ease, transform 0.3s ease; }
+   389→  1618→        .milena-char:hover { filter: drop-shadow(0 0 12px rgba(255,100,150,0.8)) drop-shadow(0 0 25px rgba(255,23,68,0.6)); transform: translateY(-3px) scale(1.08) !important; }
+   390→  1619→        @media (max-width: 640px) {
+   391→  1620→          h1 { filter: drop-shadow(0 0 12px rgba(255,23,68,0.4)) drop-shadow(0 0 25px rgba(255,64,129,0.2)) !important; }
+   392→  1621→        }
+   393→  1622→        ::-webkit-scrollbar { width: 0; height: 0; }
+   394→  1623→      `}</style>
+   395→  1624→    </div>
+   396→  1625→  );
+   397→  1626→}
+   398→  1627→
+   399→  1628→/* ═══════════════════════════════════════════
+   400→  1629→   Floating Heart (CSS)
+   401→  1630→   ═══════════════════════════════════════════ */
+   402→  1631→function FloatingHeart({ delay, left, size }: { delay: number; left: string; size: string }) {
+   403→  1632→  const hearts = ['&#128149;', '&#128151;', '&#128152;', '&#9829;', '&#128158;', '&#129507;'];
+   404→  1633→  const idx = Math.floor(delay * 2) % hearts.length;
+   405→  1634→  return (
+   406→  1635→    <div className="fixed z-[4] pointer-events-none" style={{
+   407→  1636→      left, bottom: '-40px', fontSize: '1.2rem',
+   408→  1637→      animation: `floatUpCSS ${10 + delay * 1.8}s ease-in-out infinite`,
+   409→  1638→      animationDelay: `${delay}s`, opacity: 0,
+   410→  1639→    }}>
+   411→  1640→      <span className={size} dangerouslySetInnerHTML={{ __html: hearts[idx] }} />
+   412→  1641→    </div>
+   413→  1642→  );
+   414→  1643→}
+   415→  1644→
+   416→  1645→/* ═══════════════════════════════════════════
+   417→  1646→   Magnetic Button (attracts toward cursor)
+   418→  1647→   ═══════════════════════════════════════════ */
+   419→  1648→function MagneticButton({ children, onClick, style, className = '' }: {
+   420→  1649→  children: React.ReactNode; onClick: () => void; style?: React.CSSProperties; className?: string;
+   421→  1650→}) {
+   422→  1651→  const ref = useRef<HTMLButtonElement>(null);
+   423→  1652→  const posRef = useRef({ x: 0, y: 0 });
+   424→  1653→
+   425→  1654→  const handleMouseMove = useCallback((e: React.MouseEvent) => {
+   426→  1655→    const btn = ref.current;
+   427→  1656→    if (!btn) return;
+   428→  1657→    const rect = btn.getBoundingClientRect();
+   429→  1658→    const cx = rect.left + rect.width / 2;
+   430→  1659→    const cy = rect.top + rect.height / 2;
+   431→  1660→    const dx = (e.clientX - cx) * 0.25;
+   432→  1661→    const dy = (e.clientY - cy) * 0.25;
+   433→  1662→    posRef.current = { x: dx, y: dy };
+   434→  1663→    btn.style.transform = `translate(${dx}px, ${dy}px) scale(1.05)`;
+   435→  1664→  }, []);
+   436→  1665→
+   437→  1666→  const handleMouseLeave = useCallback(() => {
+   438→  1667→    const btn = ref.current;
+   439→  1668→    if (!btn) return;
+   440→  1669→    btn.style.transform = 'translate(0, 0) scale(1)';
+   441→  1670→    posRef.current = { x: 0, y: 0 };
+   442→  1671→  }, []);
+   443→  1672→
+   444→  1673→  return (
+   445→  1674→    <button ref={ref} onClick={onClick}
+   446→  1675→      onMouseMove={handleMouseMove} onMouseLeave={handleMouseLeave}
+   447→  1676→      className={`group relative inline-flex items-center gap-2 px-5 py-2.5 rounded-full transition-all duration-500 active:scale-95 overflow-hidden ${className}`}
+   448→  1677→      style={{ ...style, willChange: 'transform' }}>
+   449→  1678→      {/* Inner glow ring on hover */}
+   450→  1679→      <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-700"
+   451→  1680→        style={{ boxShadow: 'inset 0 0 15px rgba(255,23,68,0.15)' }} />
+   452→  1681→      {/* Shimmer effect on hover */}
+   453→  1682→      <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+   454→  1683→        style={{
+   455→  1684→          background: 'linear-gradient(105deg, transparent 40%, rgba(255,255,255,0.08) 45%, rgba(255,255,255,0.15) 50%, rgba(255,255,255,0.08) 55%, transparent 60%)',
+   456→  1685→          backgroundSize: '200% 100%',
+   457→  1686→          animation: 'btnShimmer 1.5s ease-in-out infinite',
+   458→  1687→        }} />
+   459→  1688→      {/* Pulse glow ring on hover */}
+   460→  1689→      <span className="absolute -inset-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+   461→  1690→        style={{
+   462→  1691→          boxShadow: '0 0 20px rgba(255,23,68,0.25), 0 0 40px rgba(255,64,129,0.15), 0 0 60px rgba(255,100,150,0.08)',
+   463→  1692→          animation: 'btnGlowPulse 2s ease-in-out infinite',
+   464→  1693→        }} />
+   465→  1694→      {children}
+   466→  1695→    </button>
+   467→  1696→  );
+   468→  1697→}
+   469→  1698→
+   470→  1699→/* ═══════════════════════════════════════════
+   471→  1700→   Character-by-Character Reveal for "Milena"
+   472→  1701→   ═══════════════════════════════════════════ */
+   473→  1702→function CharReveal({ text, visible, baseStyle, delay = 0, stagger = 60 }: {
+   474→  1703→  text: string; visible: boolean; baseStyle: React.CSSProperties; delay?: number; stagger?: number;
+   475→  1704→}) {
+   476→  1705→  const chars = useMemo(() => text.split(''), [text]);
+   477→  1706→  return (
+   478→  1707→    <h1 style={{
+   479→  1708→      ...baseStyle,
+   480→  1709→      display: 'inline',
+   481→  1710→      fontFamily: "'Playfair Display', Georgia, serif",
+   482→  1711→      lineHeight: baseStyle.lineHeight || 1,
+   483→  1712→      margin: baseStyle.marginTop ? `${baseStyle.marginTop} 0 0 0` : undefined,
+   484→  1713→    }}>
+   485→  1714→      {chars.map((char, i) => (
+   486→  1715→        <span key={i} aria-hidden="true" className="milena-char"
+   487→  1716→          style={{
+   488→  1717→          display: 'inline-block',
+   489→  1718→          opacity: visible ? 1 : 0,
+   490→  1719→          transform: visible ? 'translateY(0) scale(1)' : 'translateY(25px) scale(0.8)',
+   491→  1720→          transition: `all 0.5s cubic-bezier(0.16, 1, 0.3, 1) ${delay + i * stagger}ms`,
+   492→  1721→          background: baseStyle.background as string || 'inherit',
+   493→  1722→          backgroundSize: baseStyle.backgroundSize as string || 'inherit',
+   494→  1723→          WebkitBackgroundClip: 'text',
+   495→  1724→          backgroundClip: 'text',
+   496→  1725→          WebkitTextFillColor: 'transparent',
+   497→  1726→          color: 'transparent',
+   498→  1727→          animation: baseStyle.animation,
+   499→  1728→          filter: baseStyle.filter,
+   500→  1729→          cursor: 'default',
+   501→  1730→        }}>
+   502→  1731→          {char === ' ' ? '\u00A0' : char}
+   503→  1732→        </span>
+   504→  1733→      ))}
+   505→  1734→      <span className="sr-only">{text}</span>
+   506→  1735→    </h1>
+   507→  1736→  );
+   508→  1737→}

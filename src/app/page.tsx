@@ -15,6 +15,8 @@ import { LoveLock } from '@/components/love/LoveLock';
 import { LoveMemory } from '@/components/love/LoveMemory';
 import { LoveNotes } from '@/components/love/LoveNotes';
 import { LoveThermometer } from '@/components/love/LoveThermometer';
+import { LoveSongLyrics } from '@/components/love/LoveSongLyrics';
+import { LoveCompatibility } from '@/components/love/LoveCompatibility';
 
 /* ═══════════════════════════════════════════
    Types
@@ -372,7 +374,7 @@ function HeartbeatLine() {
   return (
     <div className="w-full max-w-xs md:max-w-md mx-auto relative">
       <svg viewBox="0 0 200 40" className="w-full h-5 md:h-7" preserveAspectRatio="none">
-        {/* Glow layer */}
+        {/* Outer glow layer */}
         <path d="M0,20 L40,20 L50,20 L55,5 L60,35 L65,10 L70,30 L75,20 L85,20 L90,20 L95,8 L100,32 L105,12 L110,28 L115,20 L125,20 L140,20 L145,20 L150,5 L155,35 L160,10 L165,30 L170,20 L200,20"
           fill="none" stroke="url(#hbGlow)" strokeWidth="6"
           strokeLinecap="round" strokeLinejoin="round" opacity="0.3"
@@ -380,10 +382,16 @@ function HeartbeatLine() {
           style={{ animation: 'drawHB 2.5s ease-in-out infinite', filter: 'blur(3px)' }} />
         {/* Main line */}
         <path d="M0,20 L40,20 L50,20 L55,5 L60,35 L65,10 L70,30 L75,20 L85,20 L90,20 L95,8 L100,32 L105,12 L110,28 L115,20 L125,20 L140,20 L145,20 L150,5 L155,35 L160,10 L165,30 L170,20 L200,20"
-          fill="none" stroke="url(#hbGrad)" strokeWidth="1.5"
+          fill="none" stroke="url(#hbGrad)" strokeWidth="2.5"
           strokeLinecap="round" strokeLinejoin="round"
           strokeDasharray="300" strokeDashoffset="300"
           style={{ animation: 'drawHB 2.5s ease-in-out infinite' }} />
+        {/* Inner glow line */}
+        <path d="M0,20 L40,20 L50,20 L55,5 L60,35 L65,10 L70,30 L75,20 L85,20 L90,20 L95,8 L100,32 L105,12 L110,28 L115,20 L125,20 L140,20 L145,20 L150,5 L155,35 L160,10 L165,30 L170,20 L200,20"
+          fill="none" stroke="url(#hbGrad)" strokeWidth="4"
+          strokeLinecap="round" strokeLinejoin="round" opacity="0.15"
+          strokeDasharray="300" strokeDashoffset="300"
+          style={{ animation: 'drawHB 2.5s ease-in-out infinite', filter: 'blur(2px)' }} />
         <defs>
           <linearGradient id="hbGrad" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#ff1744" stopOpacity="0" />
@@ -454,7 +462,7 @@ function DaysCounter() {
   if (!visible) return null;
 
   return (
-    <div className="mt-3 md:mt-4 text-center" style={{ animation: 'fadeInUp 1s ease both' }}>
+    <div className="mt-3 md:mt-4 text-center pointer-events-none" style={{ animation: 'fadeInUp 1s ease both' }}>
       <p className="text-rose-200/60 text-[10px] md:text-xs tracking-[0.25em] uppercase mb-1 love-font" style={{ textShadow: '0 0 12px rgba(255,64,129,0.3)' }}>
         te amo desde hace
       </p>
@@ -1416,18 +1424,22 @@ export default function LovePage() {
           {/* Ambient glow */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden>
             <div className="w-[450px] h-[280px] md:w-[700px] md:h-[350px] rounded-full" style={{
-              background: 'radial-gradient(ellipse, rgba(255,23,68,0.10) 0%, rgba(255,64,129,0.05) 35%, rgba(255,100,150,0.02) 55%, transparent 70%)',
+              background: 'radial-gradient(ellipse, rgba(255,23,68,0.18) 0%, rgba(255,64,129,0.08) 35%, rgba(255,100,150,0.03) 55%, transparent 70%)',
               filter: 'blur(50px)', animation: 'ambientGlow 4s ease-in-out infinite alternate',
             }} />
             <div className="absolute w-[300px] h-[180px] md:w-[500px] md:h-[240px] rounded-full" style={{
-              background: 'radial-gradient(ellipse, rgba(255,80,130,0.06) 0%, transparent 60%)',
+              background: 'radial-gradient(ellipse, rgba(255,80,130,0.10) 0%, transparent 60%)',
               filter: 'blur(30px)', animation: 'ambientGlow 5s ease-in-out 1s infinite alternate-reverse',
+            }} />
+            <div className="absolute w-[200px] h-[120px] md:w-[350px] md:h-[180px] rounded-full" style={{
+              background: 'radial-gradient(ellipse, rgba(255,120,160,0.08) 0%, transparent 55%)',
+              filter: 'blur(40px)', animation: 'ambientGlow 6s ease-in-out 2s infinite alternate',
             }} />
           </div>
 
           <div className="relative">
             {/* Top decorative */}
-            <div className="flex items-center justify-center gap-3 md:gap-5 mb-5 md:mb-8"
+            <div className="flex items-center justify-center gap-3 md:gap-5 mb-5 md:mb-8 pointer-events-none"
               style={{ animation: 'fadeInDown 1s ease 0.5s both' }}>
               <div className="h-px w-8 md:w-14 bg-gradient-to-r from-transparent to-rose-400/25" />
               <span className="text-xl md:text-2xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite', filter: 'drop-shadow(0 0 8px rgba(255,23,68,0.4))' }}>&#10084;&#65039;</span>
@@ -1450,14 +1462,16 @@ export default function LovePage() {
                 background: 'linear-gradient(135deg, #ff2d55 0%, #ff4081 20%, #ff80ab 40%, #ffd1dc 50%, #ff80ab 60%, #ff4081 80%, #ff2d55 100%)',
                 backgroundSize: '400% 400%',
                 WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
-                animation: 'gradientShift 5s ease infinite, textFloat 3.5s ease-in-out infinite',
+                animation: 'gradientShift 5s ease infinite, textFloat 3.5s ease-in-out infinite, titlePulse 4s ease-in-out infinite',
                 filter: 'drop-shadow(0 0 30px rgba(255,23,68,0.5)) drop-shadow(0 0 60px rgba(255,64,129,0.25)) drop-shadow(0 0 90px rgba(255,100,150,0.1))',
               }}>I Love</h1>
 
             {/* Decorative divider between I Love and Milena */}
-            <div className="flex items-center justify-center gap-2.5 mb-1 md:mb-2" style={{ animation: 'fadeInUp 0.8s ease 0.6s both' }}>
+            <div className="flex items-center justify-center gap-1.5 md:gap-2 mb-1 md:mb-2" style={{ animation: 'fadeInUp 0.8s ease 0.6s both' }}>
               <div className="h-px w-5 md:w-10 bg-gradient-to-r from-transparent to-rose-400/30" />
+              <span className="text-rose-400/25 text-[7px] md:text-[9px]" style={{ animation: 'heartBeat 1.2s ease-in-out infinite 0.2s' }}>&#9829;</span>
               <span className="text-rose-400/40 text-[10px] md:text-xs" style={{ animation: 'heartBeat 1.2s ease-in-out infinite' }}>&#9829;</span>
+              <span className="text-rose-400/25 text-[7px] md:text-[9px]" style={{ animation: 'heartBeat 1.2s ease-in-out infinite 0.2s' }}>&#9829;</span>
               <div className="h-px w-5 md:w-10 bg-gradient-to-l from-transparent to-rose-400/30" />
             </div>
 
@@ -1482,7 +1496,7 @@ export default function LovePage() {
             </div>
 
             {/* Rotating quote */}
-            <div className="h-10 md:h-14 flex items-center justify-center overflow-hidden relative">
+            <div className="h-10 md:h-14 flex items-center justify-center overflow-hidden relative pointer-events-none">
               {showQuote && (
                 <p key={quoteIdx} className="text-rose-100/55 text-xs md:text-sm tracking-[0.18em] italic love-font max-w-md px-4"
                   style={{
@@ -1499,56 +1513,67 @@ export default function LovePage() {
           </div>
 
           {/* Buttons row */}
-          <div className="mt-10 md:mt-14 flex flex-col items-center gap-3.5" style={{ animation: 'fadeInUp 1s ease 2s both' }}>
-            <div className="flex items-center gap-3 flex-wrap justify-center">
+          <div className="mt-8 md:mt-12 flex flex-col items-center gap-3" style={{ animation: 'fadeInUp 1s ease 2s both' }}>
+            {/* Row 1: Primary MagneticButtons */}
+            <div className="flex items-center gap-2.5 md:gap-3 flex-wrap justify-center">
               <MagneticButton onClick={() => setLetterOpen(true)}
+                className="!px-4 !py-2"
                 style={{
                   background: 'linear-gradient(135deg, rgba(255,23,68,0.15), rgba(255,64,129,0.15))',
                   border: '1px solid rgba(255,23,68,0.25)', backdropFilter: 'blur(10px)',
                 }}>
-                <span className="text-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-12">&#128140;</span>
-                <span className="text-rose-300/80 text-xs tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
+                <span className="text-base transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-12">&#128140;</span>
+                <span className="text-rose-300/80 text-[11px] tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
                   Carta
                 </span>
                 <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                   style={{ boxShadow: '0 0 25px rgba(255,23,68,0.2), inset 0 0 25px rgba(255,23,68,0.05)' }} />
               </MagneticButton>
               <MagneticButton onClick={() => setGalleryOpen(true)}
+                className="!px-4 !py-2"
                 style={{
                   background: 'linear-gradient(135deg, rgba(255,64,129,0.12), rgba(255,128,171,0.12))',
                   border: '1px solid rgba(255,64,129,0.2)', backdropFilter: 'blur(10px)',
                 }}>
-                <span className="text-lg transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">&#127912;</span>
-                <span className="text-rose-300/70 text-xs tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
+                <span className="text-base transition-transform duration-300 group-hover:scale-110 group-hover:rotate-6">&#127912;</span>
+                <span className="text-rose-300/70 text-[11px] tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
                   Galer&#237;a
                 </span>
                 <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                   style={{ boxShadow: '0 0 25px rgba(255,64,129,0.15), inset 0 0 25px rgba(255,64,129,0.05)' }} />
               </MagneticButton>
               <MagneticButton onClick={() => setTimelineOpen(true)}
+                className="!px-4 !py-2"
                 style={{
                   background: 'linear-gradient(135deg, rgba(255,182,193,0.12), rgba(255,105,135,0.12))',
                   border: '1px solid rgba(255,105,135,0.2)', backdropFilter: 'blur(10px)',
                 }}>
-                <span className="text-lg transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">&#9203;</span>
-                <span className="text-rose-300/70 text-xs tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
+                <span className="text-base transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">&#9203;</span>
+                <span className="text-rose-300/70 text-[11px] tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
                   Timeline
                 </span>
                 <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                   style={{ boxShadow: '0 0 25px rgba(255,105,135,0.15), inset 0 0 25px rgba(255,105,135,0.05)' }} />
               </MagneticButton>
             </div>
-            <PoemGenerator />
-            <MessageEditor />
-            <ReasonsLove />
-            <LoveQuiz />
-            <WishUponStar />
-            <DateNightGenerator />
-            <FortuneCookie />
-            <LoveLock />
-            <LoveMemory />
-            <LoveThermometer />
-            <LoveNotes />
+            {/* Row 2: Secondary buttons - compact scrollable grid */}
+            <div className="max-h-[280px] md:max-h-[320px] overflow-y-auto w-full max-w-md md:max-w-lg px-1" style={{ scrollbarWidth: 'none' }}>
+              <div className="flex flex-wrap gap-1.5 md:gap-2 justify-center">
+                <PoemGenerator />
+                <MessageEditor />
+                <ReasonsLove />
+                <LoveQuiz />
+                <WishUponStar />
+                <DateNightGenerator />
+                <FortuneCookie />
+                <LoveLock />
+                <LoveMemory />
+                <LoveThermometer />
+                <LoveNotes />
+                <LoveSongLyrics />
+                <LoveCompatibility />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -1573,9 +1598,9 @@ export default function LovePage() {
             </svg>
             <div className="h-px w-10 md:w-16 bg-gradient-to-l from-transparent to-rose-400/20" />
           </div>
-          <div className="flex justify-center gap-2.5">
-            {['&#9829;', '&#9829;', '&#9829;', '&#9829;', '&#9829;'].map((h, i) => (
-              <span key={i} className="text-rose-400/25 text-[10px] md:text-xs" dangerouslySetInnerHTML={{ __html: h }}
+          <div className="flex justify-center items-center gap-1.5 md:gap-2">
+            {[{ sym: '&#9829;', color: 'text-rose-400/30' }, { sym: '&#10022;', color: 'text-rose-300/20' }, { sym: '&#9829;', color: 'text-rose-300/20' }, { sym: '&#10022;', color: 'text-rose-400/30' }, { sym: '&#9829;', color: 'text-rose-400/30' }].map((item, i) => (
+              <span key={i} className={`${item.color} text-[10px] md:text-xs`} dangerouslySetInnerHTML={{ __html: item.sym }}
                 style={{ animation: `heartWave 2s ease-in-out infinite ${i * 0.15}s`, transformOrigin: 'center bottom' }}></span>
             ))}
           </div>
@@ -1593,7 +1618,8 @@ export default function LovePage() {
         @keyframes heartBeat { 0%,100%{transform:scale(1)}14%{transform:scale(1.25)}28%{transform:scale(1)}42%{transform:scale(1.15)}56%{transform:scale(1)} }
         @keyframes fadeInUp { from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)} }
         @keyframes fadeInDown { from{opacity:0;transform:translateY(-15px)}to{opacity:1;transform:translateY(0)} }
-        @keyframes ambientGlow { 0%{opacity:0.6;transform:scale(0.9)}100%{opacity:1;transform:scale(1.1)} }
+        @keyframes ambientGlow { 0%{opacity:0.08;transform:scale(0.9)}100%{opacity:0.18;transform:scale(1.1)} }
+        @keyframes titlePulse { 0%,100%{transform:scale(1)}50%{transform:scale(1.005)} }
         @keyframes softPulse { 0%,100%{opacity:0.2;transform:scale(1)}50%{opacity:0.5;transform:scale(1.15)} }
         @keyframes quoteFadeIn { 0%{opacity:0;transform:translateY(8px)}100%{opacity:1;transform:translateY(0)} }
         @keyframes quoteSlideIn { 0%{opacity:0;transform:translateY(12px)}100%{opacity:1;transform:translateY(0)} }
@@ -1637,7 +1663,7 @@ function FloatingHeart({ delay, left, size }: { delay: number; left: string; siz
       animation: `floatUpCSS ${10 + delay * 1.8}s ease-in-out infinite`,
       animationDelay: `${delay}s`, opacity: 0,
     }}>
-      <span className={size} dangerouslySetInnerHTML={{ __html: hearts[idx] }} />
+      <span className={size} dangerouslySetInnerHTML={{ __html: hearts[idx] }} style={{ filter: 'drop-shadow(0 0 6px rgba(255,23,68,0.3))' }} />
     </div>
   );
 }
