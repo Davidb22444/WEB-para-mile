@@ -12,6 +12,9 @@ import { ReasonsLove } from '@/components/love/ReasonsLove';
 import { DateNightGenerator } from '@/components/love/DateNightGenerator';
 import { FortuneCookie } from '@/components/love/FortuneCookie';
 import { LoveLock } from '@/components/love/LoveLock';
+import { LoveMemory } from '@/components/love/LoveMemory';
+import { LoveNotes } from '@/components/love/LoveNotes';
+import { LoveThermometer } from '@/components/love/LoveThermometer';
 
 /* ═══════════════════════════════════════════
    Types
@@ -1412,9 +1415,13 @@ export default function LovePage() {
           style={{ opacity: showContent ? 1 : 0, transform: showContent ? 'translateY(0)' : 'translateY(40px)' }}>
           {/* Ambient glow */}
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none" aria-hidden>
-            <div className="w-[400px] h-[250px] md:w-[600px] md:h-[300px] rounded-full" style={{
-              background: 'radial-gradient(ellipse, rgba(255,23,68,0.08) 0%, rgba(255,64,129,0.04) 40%, transparent 70%)',
-              filter: 'blur(40px)', animation: 'ambientGlow 4s ease-in-out infinite alternate',
+            <div className="w-[450px] h-[280px] md:w-[700px] md:h-[350px] rounded-full" style={{
+              background: 'radial-gradient(ellipse, rgba(255,23,68,0.10) 0%, rgba(255,64,129,0.05) 35%, rgba(255,100,150,0.02) 55%, transparent 70%)',
+              filter: 'blur(50px)', animation: 'ambientGlow 4s ease-in-out infinite alternate',
+            }} />
+            <div className="absolute w-[300px] h-[180px] md:w-[500px] md:h-[240px] rounded-full" style={{
+              background: 'radial-gradient(ellipse, rgba(255,80,130,0.06) 0%, transparent 60%)',
+              filter: 'blur(30px)', animation: 'ambientGlow 5s ease-in-out 1s infinite alternate-reverse',
             }} />
           </div>
 
@@ -1458,11 +1465,11 @@ export default function LovePage() {
             <CharReveal text="Milena" visible={showMilena}
               baseStyle={{
                 fontFamily: "'Playfair Display', Georgia, serif",
-                background: 'linear-gradient(135deg, #ffffff 0%, #ffd1dc 20%, #ff80ab 40%, #ffd1dc 60%, #ffffff 80%, #ffd1dc 100%)',
-                backgroundSize: '300% 300%',
+                background: 'linear-gradient(135deg, #ffffff 0%, #ffe0e8 15%, #ffb6c8 30%, #ffd1dc 45%, #ffffff 55%, #ffc1d6 70%, #ffd1dc 85%, #ffffff 100%)',
+                backgroundSize: '400% 400%',
                 WebkitBackgroundClip: 'text', backgroundClip: 'text',
-                animation: 'gradientShift 3.5s ease infinite',
-                filter: 'drop-shadow(0 0 35px rgba(255,23,68,0.5)) drop-shadow(0 0 70px rgba(255,64,129,0.3))',
+                animation: 'gradientShift 4s ease infinite',
+                filter: 'drop-shadow(0 0 40px rgba(255,23,68,0.55)) drop-shadow(0 0 80px rgba(255,64,129,0.35)) drop-shadow(0 0 120px rgba(255,100,150,0.15))',
                 marginTop: '-0.05em', lineHeight: 1,
                 fontSize: 'clamp(3.5rem, 10vw, 11rem)',
                 fontWeight: 900, letterSpacing: '-0.02em',
@@ -1539,6 +1546,9 @@ export default function LovePage() {
             <DateNightGenerator />
             <FortuneCookie />
             <LoveLock />
+            <LoveMemory />
+            <LoveThermometer />
+            <LoveNotes />
           </div>
         </div>
 
@@ -1676,9 +1686,9 @@ function MagneticButton({ children, onClick, style, className = '' }: {
           animation: 'btnShimmer 1.5s ease-in-out infinite',
         }} />
       {/* Pulse glow ring on hover */}
-      <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
+      <span className="absolute -inset-1 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500 pointer-events-none"
         style={{
-          boxShadow: '0 0 20px rgba(255,23,68,0.2), 0 0 40px rgba(255,64,129,0.1)',
+          boxShadow: '0 0 20px rgba(255,23,68,0.25), 0 0 40px rgba(255,64,129,0.15), 0 0 60px rgba(255,100,150,0.08)',
           animation: 'btnGlowPulse 2s ease-in-out infinite',
         }} />
       {children}

@@ -1,0 +1,752 @@
+     1→'use client';
+     2→
+     3→import { useState, useCallback, useEffect, useRef } from 'react';
+     4→
+     5→/* ═══════════════════════════════════════════
+     6→   Constants
+     7→   ═══════════════════════════════════════════ */
+     8→const ALL_EMOJIS = ['💝', '🌹', '💘', '🥂', '✨', '🌙', '💎', '💐', '🦋'];
+     9→
+    10→interface Card {
+    11→  id: number;
+    12→  emoji: string;
+    13→  flipped: boolean;
+    14→  matched: boolean;
+    15→}
+    16→
+    17→const STORAGE_KEY = 'loveMemoryBest';
+    18→
+    19→function loadBest(): number {
+    20→  if (typeof window === 'undefined') return 0;
+    21→  try {
+    22→    const raw = localStorage.getItem(STORAGE_KEY);
+    23→    return raw ? parseInt(raw, 10) : 0;
+    24→  } catch {
+    25→    return 0;
+    26→  }
+    27→}
+    28→
+    29→function saveBest(moves: number) {
+    30→  try {
+    31→    localStorage.setItem(STORAGE_KEY, String(moves));
+    32→  } catch {
+    33→    // ignore
+    34→  }
+    35→}
+    36→
+    37→function shuffle<T>(arr: T[]): T[] {
+    38→  const a = [...arr];
+    39→  for (let i = a.length - 1; i > 0; i--) {
+    40→    const j = Math.floor(Math.random() * (i + 1));
+    41→    [a[i], a[j]] = [a[j], a[i]];
+    42→  }
+    43→  return a;
+    44→}
+    45→
+    46→function createCards(pairCount: number): Card[] {
+    47→  const emojis = shuffle(ALL_EMOJIS).slice(0, pairCount);
+    48→  const pairs = [...emojis, ...emojis];
+    49→  const shuffled = shuffle(pairs);
+    50→  return shuffled.map((emoji, i) => ({
+    51→    id: i,
+    52→    emoji,
+    53→    flipped: false,
+    54→    matched: false,
+    55→  }));
+    56→}
+    57→
+    58→function formatTime(seconds: number): string {
+    59→  const m = Math.floor(seconds / 60);
+    60→  const s = seconds % 60;
+    61→  return `${m}:${s.toString().padStart(2, '0')}`;
+    62→}
+    63→
+    64→/* ═══════════════════════════════════════════
+    65→   Confetti Burst
+    66→   ═══════════════════════════════════════════ */
+    67→function ConfettiBurst() {
+    68→  const confetti = [
+    69→    '💝', '🌹', '💕', '✨', '🦋', '💫', '💝', '🌹',
+    70→    '💘', '🌟', '🎀', '💝', '🌹', '💫', '✨', '🦋',
+    71→    '💕', '💘', '🌟', '💝', '✨', '🎀', '🌹', '💫',
+    72→  ];
+    73→
+    74→  return (
+    75→    <div className="absolute inset-0 overflow-hidden pointer-events-none">
+    76→      {confetti.map((emoji, i) => {
+    77→        const left = Math.random() * 100;
+    78→        const delay = Math.random() * 1.5;
+    79→        const duration = 2 + Math.random() * 2;
+    80→        const size = 14 + Math.random() * 14;
+    81→        return (
+    82→          <span
+    83→            key={i}
+    84→            className="absolute"
+    85→            style={{
+    86→              left: `${left}%`,
+    87→              top: '-20px',
+    88→              fontSize: `${size}px`,
+    89→              animation: `confettiFall ${duration}s ease-in ${delay}s both`,
+    90→            }}
+    91→          >
+    92→            {emoji}
+    93→          </span>
+    94→        );
+    95→      })}
+    96→    </div>
+    97→  );
+    98→}
+    99→
+   100→/* ═══════════════════════════════════════════
+   101→   LoveMemory Component
+   102→   ═══════════════════════════════════════════ */
+   103→export function LoveMemory() {
+   104→  const [open, setOpen] = useState(false);
+   105→  const [pairCount, setPairCount] = useState(8);
+   106→  const [cards, setCards] = useState<Card[]>([]);
+   107→  const [flippedIds, setFlippedIds] = useState<number[]>([]);
+   108→  const [moves, setMoves] = useState(0);
+   109→  const [matchedPairs, setMatchedPairs] = useState(0);
+   110→  const [timer, setTimer] = useState(0);
+   111→  const [gameActive, setGameActive] = useState(false);
+   112→  const [won, setWon] = useState(false);
+   113→  const [bestScore, setBestScore] = useState(0);
+   114→  const [isChecking, setIsChecking] = useState(false);
+   115→  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+   116→
+   117→  // Load best score on mount
+   118→  useEffect(() => {
+   119→    const id = requestAnimationFrame(() => {
+   120→      setBestScore(loadBest());
+   121→    });
+   122→    return () => cancelAnimationFrame(id);
+   123→  }, []);
+   124→
+   125→  // Timer
+   126→  useEffect(() => {
+   127→    if (gameActive && !won) {
+   128→      timerRef.current = setInterval(() => {
+   129→        setTimer((t) => t + 1);
+   130→      }, 1000);
+   131→    }
+   132→    return () => {
+   133→      if (timerRef.current) clearInterval(timerRef.current);
+   134→    };
+   135→  }, [gameActive, won]);
+   136→
+   137→  // Escape key
+   138→  useEffect(() => {
+   139→    if (!open) return;
+   140→    const handler = (e: KeyboardEvent) => {
+   141→      if (e.key === 'Escape') {
+   142→        setOpen(false);
+   143→        resetGame();
+   144→      }
+   145→    };
+   146→    window.addEventListener('keydown', handler);
+   147→    return () => window.removeEventListener('keydown', handler);
+   148→  }, [open]);
+   149→
+   150→  const initGame = useCallback((pairs: number) => {
+   151→    setCards(createCards(pairs));
+   152→    setFlippedIds([]);
+   153→    setMoves(0);
+   154→    setMatchedPairs(0);
+   155→    setTimer(0);
+   156→    setGameActive(false);
+   157→    setWon(false);
+   158→    setIsChecking(false);
+   159→  }, []);
+   160→
+   161→  const resetGame = useCallback(() => {
+   162→    initGame(pairCount);
+   163→  }, [pairCount, initGame]);
+   164→
+   165→  const handleOpen = useCallback(() => {
+   166→    setOpen(true);
+   167→    setPairCount(8);
+   168→    initGame(8);
+   169→  }, [initGame]);
+   170→
+   171→  const handleBackdropClick = useCallback(() => {
+   172→    setOpen(false);
+   173→    resetGame();
+   174→  }, [resetGame]);
+   175→
+   176→  const handleCardClick = useCallback(
+   177→    (id: number) => {
+   178→      if (isChecking) return;
+   179→      if (won) return;
+   180→
+   181→      const card = cards.find((c) => c.id === id);
+   182→      if (!card || card.flipped || card.matched) return;
+   183→      if (flippedIds.includes(id)) return;
+   184→
+   185→      // Start timer on first flip
+   186→      if (!gameActive) setGameActive(true);
+   187→
+   188→      // Flip the card
+   189→      const newCards = cards.map((c) =>
+   190→        c.id === id ? { ...c, flipped: true } : c
+   191→      );
+   192→      setCards(newCards);
+   193→
+   194→      const newFlipped = [...flippedIds, id];
+   195→      setFlippedIds(newFlipped);
+   196→
+   197→      if (newFlipped.length === 2) {
+   198→        setMoves((m) => m + 1);
+   199→        const [firstId, secondId] = newFlipped;
+   200→        const first = newCards.find((c) => c.id === firstId)!;
+   201→        const second = newCards.find((c) => c.id === secondId)!;
+   202→
+   203→        if (first.emoji === second.emoji) {
+   204→          // Match found
+   205→          setIsChecking(true);
+   206→          setTimeout(() => {
+   207→            setCards((prev) =>
+   208→              prev.map((c) =>
+   209→                c.id === firstId || c.id === secondId
+   210→                  ? { ...c, matched: true }
+   211→                  : c
+   212→              )
+   213→            );
+   214→            setMatchedPairs((prev) => {
+   215→              const newCount = prev + 1;
+   216→              if (newCount === pairCount) {
+   217→                setWon(true);
+   218→                setGameActive(false);
+   219→                // Update best score
+   220→                setMoves((currentMoves) => {
+   221→                  const finalMoves = currentMoves;
+   222→                  setBestScore((prev) => {
+   223→                    if (prev === 0 || finalMoves < prev) {
+   224→                      saveBest(finalMoves);
+   225→                      return finalMoves;
+   226→                    }
+   227→                    return prev;
+   228→                  });
+   229→                  return finalMoves;
+   230→                });
+   231→              }
+   232→              return newCount;
+   233→            });
+   234→            setFlippedIds([]);
+   235→            setIsChecking(false);
+   236→          }, 400);
+   237→        } else {
+   238→          // No match — flip back after 0.8s
+   239→          setIsChecking(true);
+   240→          setTimeout(() => {
+   241→            setCards((prev) =>
+   242→              prev.map((c) =>
+   243→                c.id === firstId || c.id === secondId
+   244→                  ? { ...c, flipped: false }
+   245→                  : c
+   246→              )
+   247→            );
+   248→            setFlippedIds([]);
+   249→            setIsChecking(false);
+   250→          }, 800);
+   251→        }
+   252→      }
+   253→    },
+   254→    [cards, flippedIds, isChecking, won, gameActive, pairCount]
+   255→  );
+   256→
+   257→  const handlePlayAgain = useCallback(() => {
+   258→    initGame(pairCount);
+   259→  }, [pairCount, initGame]);
+   260→
+   261→  const handleClose = useCallback(() => {
+   262→    setOpen(false);
+   263→    resetGame();
+   264→  }, [resetGame]);
+   265→
+   266→  /* ───── Card Component ───── */
+   267→  const CardItem = ({ card }: { card: Card }) => {
+   268→    const isFlipped = card.flipped || card.matched;
+   269→
+   270→    return (
+   271→      <button
+   272→        onClick={() => handleCardClick(card.id)}
+   273→        className="relative cursor-pointer select-none"
+   274→        style={{
+   275→          perspective: '800px',
+   276→          width: '100%',
+   277→          aspectRatio: '3/4',
+   278→        }}
+   279→        aria-label={isFlipped ? card.emoji : 'Carta oculta'}
+   280→      >
+   281→        <div
+   282→          className="w-full h-full relative"
+   283→          style={{
+   284→            transformStyle: 'preserve-3d',
+   285→            transition: 'transform 0.5s cubic-bezier(0.4, 0, 0.2, 1)',
+   286→            transform: isFlipped ? 'rotateY(180deg)' : 'rotateY(0deg)',
+   287→          }}
+   288→        >
+   289→          {/* Back face */}
+   290→          <div
+   291→            className="absolute inset-0 rounded-xl flex items-center justify-center overflow-hidden"
+   292→            style={{
+   293→              backfaceVisibility: 'hidden',
+   294→              background: 'linear-gradient(145deg, #2a0e1a, #1a0812, #2a0e1a)',
+   295→              border: '1px solid rgba(255,23,68,0.12)',
+   296→              boxShadow: '0 2px 12px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,23,68,0.05)',
+   297→            }}
+   298→          >
+   299→            {/* Rose pattern overlay */}
+   300→            <div
+   301→              className="absolute inset-0 opacity-[0.07]"
+   302→              style={{
+   303→                backgroundImage: `
+   304→                  radial-gradient(circle at 20% 30%, #ff1744 1px, transparent 1px),
+   305→                  radial-gradient(circle at 70% 60%, #ff1744 1px, transparent 1px),
+   306→                  radial-gradient(circle at 50% 80%, #ff1744 1px, transparent 1px),
+   307→                  radial-gradient(circle at 30% 70%, #ff1744 0.5px, transparent 0.5px),
+   308→                  radial-gradient(circle at 80% 20%, #ff1744 0.5px, transparent 0.5px)
+   309→                `,
+   310→                backgroundSize: '28px 28px, 32px 32px, 24px 24px, 20px 20px, 36px 36px',
+   311→              }}
+   312→            />
+   313→            {/* Center heart */}
+   314→            <span className="text-rose-500/20 text-xl select-none">♥</span>
+   315→          </div>
+   316→
+   317→          {/* Front face */}
+   318→          <div
+   319→            className="absolute inset-0 rounded-xl flex items-center justify-center overflow-hidden"
+   320→            style={{
+   321→              backfaceVisibility: 'hidden',
+   322→              transform: 'rotateY(180deg)',
+   323→              background: 'linear-gradient(160deg, rgba(30,12,20,0.95), rgba(44,18,34,0.95), rgba(30,12,20,0.95))',
+   324→              border: card.matched
+   325→                ? '1px solid rgba(255,215,0,0.4)'
+   326→                : '1px solid rgba(255,23,68,0.2)',
+   327→              boxShadow: card.matched
+   328→                ? '0 0 20px rgba(255,215,0,0.15), 0 0 40px rgba(255,215,0,0.05), inset 0 0 20px rgba(255,215,0,0.03)'
+   329→                : '0 2px 12px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,23,68,0.05)',
+   330→              animation: card.matched ? 'matchGlow 2s ease-in-out infinite' : 'none',
+   331→            }}
+   332→          >
+   333→            <span
+   334→              className="text-2xl sm:text-3xl md:text-4xl select-none"
+   335→              style={{
+   336→                filter: card.matched
+   337→                  ? 'drop-shadow(0 0 8px rgba(255,215,0,0.3))'
+   338→                  : 'none',
+   339→                transition: 'filter 0.4s ease',
+   340→              }}
+   341→            >
+   342→              {card.emoji}
+   343→            </span>
+   344→          </div>
+   345→        </div>
+   346→      </button>
+   347→    );
+   348→  };
+   349→
+   350→  /* ───── Win Screen ───── */
+   351→  if (open && won) {
+   352→    return (
+   353→      <div
+   354→        className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+   355→        onClick={handleClose}
+   356→      >
+   357→        <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+   358→        <div
+   359→          className="relative max-w-sm w-full rounded-2xl p-6 md:p-8 text-center overflow-hidden"
+   360→          onClick={(e) => e.stopPropagation()}
+   361→          style={{
+   362→            background: 'linear-gradient(160deg, #1e0c14, #2c1222, #1e0c14)',
+   363→            border: '1px solid rgba(255,215,0,0.2)',
+   364→            boxShadow:
+   365→              '0 0 80px rgba(255,215,0,0.1), 0 0 120px rgba(255,23,68,0.05)',
+   366→            animation: 'memoryModalIn 0.5s cubic-bezier(0.16, 1, 0.3, 1)',
+   367→          }}
+   368→        >
+   369→          <ConfettiBurst />
+   370→
+   371→          {/* Decorative hearts */}
+   372→          <div
+   373→            className="absolute top-4 left-4 text-rose-500/10 text-xl"
+   374→            style={{ animation: 'softPulse 3s ease-in-out infinite' }}
+   375→          >
+   376→            ♥
+   377→          </div>
+   378→          <div
+   379→            className="absolute top-4 right-4 text-rose-500/10 text-xl"
+   380→            style={{ animation: 'softPulse 3s ease-in-out infinite 1.2s' }}
+   381→          >
+   382→            ♥
+   383→          </div>
+   384→
+   385→          {/* Close button */}
+   386→          <button
+   387→            onClick={handleClose}
+   388→            className="absolute top-3 right-3 w-7 h-7 flex items-center justify-center rounded-full transition-all duration-300 hover:scale-110 z-10"
+   389→            style={{
+   390→              background: 'rgba(255,255,255,0.03)',
+   391→              border: '1px solid rgba(255,23,68,0.08)',
+   392→              color: 'rgba(255,128,171,0.3)',
+   393→            }}
+   394→          >
+   395→            <span className="text-xs">×</span>
+   396→          </button>
+   397→
+   398→          <div style={{ animation: 'winBounce 0.8s cubic-bezier(0.34, 1.56, 0.64, 1) both' }}>
+   399→            <span className="text-5xl block mb-3">🎉</span>
+   400→            <h3
+   401→              className="text-2xl font-bold love-font mb-2"
+   402→              style={{
+   403→                background:
+   404→                  'linear-gradient(135deg, #ffd700, #ffec8b, #ffd700)',
+   405→                WebkitBackgroundClip: 'text',
+   406→                WebkitTextFillColor: 'transparent',
+   407→                backgroundClip: 'text',
+   408→              }}
+   409→            >
+   410→              ¡Felicidades!
+   411→            </h3>
+   412→          </div>
+   413→
+   414→          <p
+   415→            className="text-rose-200/40 text-xs love-font mb-5 leading-relaxed"
+   416→            style={{ animation: 'memoryFadeIn 0.6s ease 0.3s both' }}
+   417→          >
+   418→            ¡Encontraste todos los pares de amor!
+   419→          </p>
+   420→
+   421→          {/* Stats */}
+   422→          <div
+   423→            className="grid grid-cols-2 gap-3 mb-5"
+   424→            style={{ animation: 'memoryFadeIn 0.6s ease 0.5s both' }}
+   425→          >
+   426→            <div
+   427→              className="rounded-xl p-3"
+   428→              style={{
+   429→                background: 'rgba(255,255,255,0.02)',
+   430→                border: '1px solid rgba(255,23,68,0.1)',
+   431→              }}
+   432→            >
+   433→              <p className="text-rose-400/30 text-[9px] tracking-[0.2em] uppercase love-font mb-1">
+   434→                Movimientos
+   435→              </p>
+   436→              <p
+   437→                className="text-xl font-bold love-font"
+   438→                style={{
+   439→                  background:
+   440→                    'linear-gradient(135deg, #ff80ab, #ffd1dc)',
+   441→                  WebkitBackgroundClip: 'text',
+   442→                  WebkitTextFillColor: 'transparent',
+   443→                  backgroundClip: 'text',
+   444→                }}
+   445→              >
+   446→                {moves}
+   447→              </p>
+   448→            </div>
+   449→            <div
+   450→              className="rounded-xl p-3"
+   451→              style={{
+   452→                background: 'rgba(255,255,255,0.02)',
+   453→                border: '1px solid rgba(255,23,68,0.1)',
+   454→              }}
+   455→            >
+   456→              <p className="text-rose-400/30 text-[9px] tracking-[0.2em] uppercase love-font mb-1">
+   457→                Tiempo
+   458→              </p>
+   459→              <p
+   460→                className="text-xl font-bold love-font"
+   461→                style={{
+   462→                  background:
+   463→                    'linear-gradient(135deg, #ff80ab, #ffd1dc)',
+   464→                  WebkitBackgroundClip: 'text',
+   465→                  WebkitTextFillColor: 'transparent',
+   466→                  backgroundClip: 'text',
+   467→                }}
+   468→              >
+   469→                {formatTime(timer)}
+   470→              </p>
+   471→            </div>
+   472→          </div>
+   473→
+   474→          {/* Best score */}
+   475→          {bestScore > 0 && (
+   476→            <div
+   477→              className="mb-4"
+   478→              style={{ animation: 'memoryFadeIn 0.6s ease 0.7s both' }}
+   479→            >
+   480→              <div className="flex items-center justify-center gap-2">
+   481→                <div className="h-px w-8 bg-gradient-to-r from-transparent to-rose-400/20" />
+   482→                <span
+   483→                  className="text-[9px] tracking-[0.2em] uppercase love-font"
+   484→                  style={{
+   485→                    background:
+   486→                      'linear-gradient(135deg, #ffd700, #daa520)',
+   487→                    WebkitBackgroundClip: 'text',
+   488→                    WebkitTextFillColor: 'transparent',
+   489→                    backgroundClip: 'text',
+   490→                  }}
+   491→                >
+   492→                  {moves <= bestScore ? '¡Nuevo récord!' : `Mejor: ${bestScore} movimientos`}
+   493→                </span>
+   494→                <div className="h-px w-8 bg-gradient-to-l from-transparent to-rose-400/20" />
+   495→              </div>
+   496→            </div>
+   497→          )}
+   498→
+   499→          {/* Play again button */}
+   500→          <div style={{ animation: 'memoryFadeIn 0.6s ease 0.9s both' }}>
+   501→            <button
+   502→              onClick={handlePlayAgain}
+   503→              className="w-full py-2.5 rounded-full text-xs tracking-widest uppercase love-font transition-all duration-300 hover:scale-[1.02] active:scale-[0.98]"
+   504→              style={{
+   505→                background:
+   506→                  'linear-gradient(135deg, rgba(255,215,0,0.15), rgba(255,23,68,0.15), rgba(255,215,0,0.1))',
+   507→                border: '1px solid rgba(255,215,0,0.25)',
+   508→                color: '#ffd700',
+   509→                boxShadow: '0 0 25px rgba(255,215,0,0.08)',
+   510→              }}
+   511→            >
+   512→              Jugar de nuevo ♥
+   513→            </button>
+   514→          </div>
+   515→
+   516→          <style>{`
+   517→            @keyframes memoryModalIn {
+   518→              from { opacity: 0; transform: scale(0.92) translateY(20px); }
+   519→              to { opacity: 1; transform: scale(1) translateY(0); }
+   520→            }
+   521→            @keyframes softPulse {
+   522→              0%, 100% { opacity: 0.1; transform: scale(1); }
+   523→              50% { opacity: 0.35; transform: scale(1.2); }
+   524→            }
+   525→            @keyframes winBounce {
+   526→              0% { opacity: 0; transform: scale(0.3); }
+   527→              50% { opacity: 1; transform: scale(1.15); }
+   528→              70% { transform: scale(0.95); }
+   529→              100% { opacity: 1; transform: scale(1); }
+   530→            }
+   531→            @keyframes memoryFadeIn {
+   532→              from { opacity: 0; transform: translateY(8px); }
+   533→              to { opacity: 1; transform: translateY(0); }
+   534→            }
+   535→            @keyframes matchGlow {
+   536→              0%, 100% { box-shadow: 0 0 20px rgba(255,215,0,0.15), 0 0 40px rgba(255,215,0,0.05), inset 0 0 20px rgba(255,215,0,0.03); }
+   537→              50% { box-shadow: 0 0 30px rgba(255,215,0,0.25), 0 0 60px rgba(255,215,0,0.1), inset 0 0 30px rgba(255,215,0,0.06); }
+   538→            }
+   539→            @keyframes confettiFall {
+   540→              0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+   541→              100% { transform: translateY(100vh) rotate(720deg) scale(0.5); opacity: 0; }
+   542→            }
+   543→            .love-font { font-family: 'Playfair Display', Georgia, serif; }
+   544→          `}</style>
+   545→        </div>
+   546→      </div>
+   547→    );
+   548→  }
+   549→
+   550→  /* ───── Main Game Modal ───── */
+   551→  return (
+   552→    <>
+   553→      {/* Trigger button */}
+   554→      <button
+   555→        onClick={handleOpen}
+   556→        className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-full transition-all duration-300 hover:scale-105 text-rose-400/30 hover:text-rose-300/60"
+   557→        style={{ border: '1px solid rgba(255,23,68,0.08)' }}
+   558→        aria-label="Memoria de amor"
+   559→      >
+   560→        <span className="text-xs">🃏</span>
+   561→        <span className="text-[9px] md:text-[10px] tracking-widest uppercase love-font">
+   562→          Memoria
+   563→        </span>
+   564→      </button>
+   565→
+   566→      {/* Modal */}
+   567→      {open && (
+   568→        <div
+   569→          className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+   570→          onClick={handleBackdropClick}
+   571→        >
+   572→          <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+   573→
+   574→          <div
+   575→            className="relative max-w-md w-full rounded-2xl p-5 md:p-6"
+   576→            onClick={(e) => e.stopPropagation()}
+   577→            style={{
+   578→              background:
+   579→                'linear-gradient(160deg, #1e0c14, #2c1222, #1e0c14)',
+   580→              border: '1px solid rgba(255,23,68,0.15)',
+   581→              boxShadow:
+   582→                '0 0 60px rgba(255,23,68,0.1), 0 0 120px rgba(255,64,129,0.05)',
+   583→              animation:
+   584→                'memoryModalIn 0.5s cubic-bezier(0.16, 1, 0.3, 1)',
+   585→            }}
+   586→          >
+   587→            {/* Decorative corner hearts */}
+   588→            <div
+   589→              className="absolute top-3 left-3 text-rose-500/10 text-lg"
+   590→              style={{ animation: 'softPulse 3s ease-in-out infinite' }}
+   591→            >
+   592→              ♥
+   593→            </div>
+   594→            <div
+   595→              className="absolute top-3 right-3 text-rose-500/10 text-lg"
+   596→              style={{
+   597→                animation: 'softPulse 3s ease-in-out infinite 1.2s',
+   598→              }}
+   599→            >
+   600→              ♥
+   601→            </div>
+   602→            <div
+   603→              className="absolute bottom-3 left-1/2 -translate-x-1/2 text-rose-500/10 text-sm"
+   604→              style={{
+   605→                animation: 'softPulse 3s ease-in-out infinite 0.6s',
+   606→              }}
+   607→            >
+   608→              ♥
+   609→            </div>
+   610→
+   611→            {/* Close button */}
+   612→            <button
+   613→              onClick={handleClose}
+   614→              className="absolute top-2.5 right-2.5 w-7 h-7 flex items-center justify-center rounded-full transition-all duration-300 hover:scale-110 z-10"
+   615→              style={{
+   616→                background: 'rgba(255,255,255,0.03)',
+   617→                border: '1px solid rgba(255,23,68,0.08)',
+   618→                color: 'rgba(255,128,171,0.3)',
+   619→              }}
+   620→            >
+   621→              <span className="text-xs">×</span>
+   622→            </button>
+   623→
+   624→            {/* Header */}
+   625→            <div className="text-center mb-4">
+   626→              <h3
+   627→                className="text-rose-200/80 text-base md:text-lg font-semibold love-font mb-1"
+   628→                style={{
+   629→                  background:
+   630→                    'linear-gradient(135deg, #ff80ab, #ffd1dc, #ff4081)',
+   631→                  WebkitBackgroundClip: 'text',
+   632→                  WebkitTextFillColor: 'transparent',
+   633→                  backgroundClip: 'text',
+   634→                }}
+   635→              >
+   636→                Memoria de Amor
+   637→              </h3>
+   638→              <p className="text-rose-200/35 text-[11px] love-font leading-relaxed">
+   639→                Encuentra los pares de corazones
+   640→              </p>
+   641→            </div>
+   642→
+   643→            {/* Stats bar */}
+   644→            <div className="flex items-center justify-between mb-4 px-1">
+   645→              <div className="flex items-center gap-4">
+   646→                <div>
+   647→                  <span className="text-rose-400/25 text-[9px] tracking-[0.15em] uppercase love-font block">
+   648→                    Movimientos
+   649→                  </span>
+   650→                  <span
+   651→                    className="text-rose-200/70 text-sm font-semibold love-font tabular-nums"
+   652→                  >
+   653→                    {moves}
+   654→                  </span>
+   655→                </div>
+   656→                <div>
+   657→                  <span className="text-rose-400/25 text-[9px] tracking-[0.15em] uppercase love-font block">
+   658→                    Pares
+   659→                  </span>
+   660→                  <span className="text-rose-200/70 text-sm font-semibold love-font tabular-nums">
+   661→                    {matchedPairs}/{pairCount}
+   662→                  </span>
+   663→                </div>
+   664→              </div>
+   665→              <div className="text-right">
+   666→                <span className="text-rose-400/25 text-[9px] tracking-[0.15em] uppercase love-font block">
+   667→                  Tiempo
+   668→                </span>
+   669→                <span className="text-rose-200/70 text-sm font-semibold love-font tabular-nums">
+   670→                  {formatTime(timer)}
+   671→                </span>
+   672→              </div>
+   673→            </div>
+   674→
+   675→            {/* Best score indicator */}
+   676→            {bestScore > 0 && (
+   677→              <div className="flex items-center justify-center mb-3">
+   678→                <div className="h-px w-6 bg-gradient-to-r from-transparent to-rose-400/15" />
+   679→                <span
+   680→                  className="text-[8px] tracking-[0.15em] uppercase love-font mx-2"
+   681→                  style={{
+   682→                    background:
+   683→                      'linear-gradient(135deg, #ffd700, #daa520)',
+   684→                    WebkitBackgroundClip: 'text',
+   685→                    WebkitTextFillColor: 'transparent',
+   686→                    backgroundClip: 'text',
+   687→                  }}
+   688→                >
+   689→                  ★ Mejor: {bestScore} movimientos ★
+   690→                </span>
+   691→                <div className="h-px w-6 bg-gradient-to-l from-transparent to-rose-400/15" />
+   692→              </div>
+   693→            )}
+   694→
+   695→            {/* Card Grid */}
+   696→            <div
+   697→              style={{
+   698→                perspective: '1200px',
+   699→              }}
+   700→            >
+   701→              {/* Desktop: 4x4 grid (8 pairs = 16 cards) */}
+   702→              <div className="hidden sm:grid grid-cols-4 gap-2.5 md:gap-3">
+   703→                {cards.map((card) => (
+   704→                  <CardItem key={card.id} card={card} />
+   705→                ))}
+   706→              </div>
+   707→
+   708→              {/* Mobile: 4x3 grid (6 pairs = 12 cards) — first 12 cards */}
+   709→              <div className="grid sm:hidden grid-cols-4 gap-2 md:gap-2.5">
+   710→                {cards.slice(0, 12).map((card) => (
+   711→                  <CardItem key={card.id} card={card} />
+   712→                ))}
+   713→              </div>
+   714→            </div>
+   715→
+   716→            <style>{`
+   717→              @keyframes memoryModalIn {
+   718→                from { opacity: 0; transform: scale(0.92) translateY(20px); }
+   719→                to { opacity: 1; transform: scale(1) translateY(0); }
+   720→              }
+   721→              @keyframes softPulse {
+   722→                0%, 100% { opacity: 0.1; transform: scale(1); }
+   723→                50% { opacity: 0.35; transform: scale(1.2); }
+   724→              }
+   725→              @keyframes matchGlow {
+   726→                0%, 100% { box-shadow: 0 0 20px rgba(255,215,0,0.15), 0 0 40px rgba(255,215,0,0.05), inset 0 0 20px rgba(255,215,0,0.03); }
+   727→                50% { box-shadow: 0 0 30px rgba(255,215,0,0.25), 0 0 60px rgba(255,215,0,0.1), inset 0 0 30px rgba(255,215,0,0.06); }
+   728→              }
+   729→              @keyframes winBounce {
+   730→                0% { opacity: 0; transform: scale(0.3); }
+   731→                50% { opacity: 1; transform: scale(1.15); }
+   732→                70% { transform: scale(0.95); }
+   733→                100% { opacity: 1; transform: scale(1); }
+   734→              }
+   735→              @keyframes confettiFall {
+   736→                0% { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+   737→                100% { transform: translateY(100vh) rotate(720deg) scale(0.5); opacity: 0; }
+   738→              }
+   739→              @keyframes memoryFadeIn {
+   740→                from { opacity: 0; transform: translateY(8px); }
+   741→                to { opacity: 1; transform: translateY(0); }
+   742→              }
+   743→              .love-font { font-family: 'Playfair Display', Georgia, serif; }
+   744→            `}</style>
+   745→          </div>
+   746→        </div>
+   747→      )}
+   748→
+   749→      <style jsx global>{`.love-font { font-family: 'Playfair Display', Georgia, serif; }`}</style>
+   750→    </>
+   751→  );
+   752→}

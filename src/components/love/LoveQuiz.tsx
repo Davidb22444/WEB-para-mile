@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useRef } from 'react';
+import { useState, useCallback, useRef, useEffect } from 'react';
 
 const QUIZ_QUESTIONS = [
   { q: '\u00bfCu\u00e1l es el lenguaje del amor de Milena?', options: ['Palabras de afirmaci\u00f3n', 'Tiempo de calidad', 'Toque f\u00edsico', 'Actos de servicio'] },
@@ -51,6 +51,22 @@ export function LoveQuiz() {
     setAnswers([]);
     setScore(0);
   }, []);
+
+  // Escape key for intro modal
+  useEffect(() => {
+    if (step !== 0 || !open) return;
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); setStep(0); } };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [step, open]);
+
+  // Escape key for question screens
+  useEffect(() => {
+    if (step === 0 || step === QUIZ_QUESTIONS.length + 1 || calculating) return;
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); setStep(0); } };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [step, calculating]);
 
   // Intro screen
   if (step === 0) {

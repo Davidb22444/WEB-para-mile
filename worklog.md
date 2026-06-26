@@ -771,3 +771,157 @@ Stage Summary:
 4. **Shared state** - Consider adding a simple API + Prisma backend for shared messages/wishes between users
 5. **Performance audit** - Profile canvas rendering on low-end mobile devices (many particle systems active)
 6. **Accessibility pass** - Add ARIA live regions for screen readers, keyboard navigation for all modals
+---
+Task ID: 6
+Agent: Main Agent
+Task: Create Love Notes feature with Prisma SQLite backend
+
+Work Log:
+- Added LoveNote model to prisma/schema.prisma (id, author, message, mood, createdAt)
+- Ran `bun run db:push` to sync schema with SQLite database
+- Created `/api/notes` route with GET (return 50 notes, newest first) and POST (validate author≤30 chars, message≤300 chars, mood∈[❤️💕🔥✨🌙🌹])
+- Created `LoveNotes` component with:
+  - Trigger button matching existing secondary button style (💌 Notas de amor)
+  - Dark glassmorphic modal with slide-in animation
+  - Form: author input (30 char max), message textarea (300 char max, 3 rows), mood selector (6 emoji buttons with active highlight)
+  - Loading spinner on submit
+  - Scrollable notes list (max-h, hidden scrollbar) with fadeInUp animation
+  - Relative time display (hace 2 min, ayer, etc.)
+  - Empty state: "Escribe la primera nota..."
+  - Note cards: rgba(255,23,68,0.03) bg, author in rose-300/50, message in rose-200/60, time in rose-400/20
+  - Escape key and backdrop click to close
+  - Refreshes list after sending a new note
+- Added LoveNotes import and component to page.tsx
+
+Stage Summary:
+- Love Notes feature fully implemented with persistent SQLite storage via Prisma
+- API routes handle GET (list) and POST (create) with proper validation
+- Component follows existing design language (dark glassmorphic, love-font, rose color palette)
+- Pre-existing lint errors in LoveMemory.tsx and LoveThermometer.tsx remain unchanged
+
+---
+Task ID: 4
+Agent: Main Agent
+Task: Create Love Memory Card Game component
+
+Work Log:
+- Created `/home/z/my-project/src/components/love/LoveMemory.tsx` as a 'use client' component with named export `LoveMemory`
+- Implemented romantic memory/matching card game with 8 pairs (16 cards) on desktop and 6 pairs (12 cards) on mobile
+- Card pairs use romantic emojis: 💝🌹💘🥂✨🌙💎💐🦋
+- Cards start face-down with dark rose gradient back featuring subtle heart dot pattern
+- 3D flip animation using CSS perspective, transform-style: preserve-3d, backface-visibility: hidden, rotateY
+- Matched pairs stay face-up with golden border glow pulse (matchGlow keyframe)
+- Non-matching cards flip back after 0.8s delay
+- Move counter and live timer displayed in stats bar
+- Win screen with confetti emoji burst animation, "¡Felicidades!" message with winBounce keyframe
+- "Jugar de nuevo" button to restart the game
+- Best score (fewest moves) tracked in localStorage key 'loveMemoryBest', displayed during gameplay and on win screen with new record detection
+- Trigger button matches existing secondary button style (🃏 icon, "Memoria" label, rose-400/30 hover colors)
+- Modal matches existing design language: dark glassmorphic background, decorative corner hearts, close button, love-font class
+- Close on Escape key and backdrop click
+- All animations are CSS keyframes: cardFlip (via inline transform), matchGlow, winBounce, confettiFall, memoryFadeIn, softPulse
+- Responsive grid: 4 columns with adaptive gap sizes for mobile/desktop
+
+Stage Summary:
+- LoveMemory component fully implemented as a self-contained 'use client' component
+- No API needed — all game state managed client-side with localStorage for best score persistence
+- All lint checks pass for this component (pre-existing error in separate file unrelated)
+
+
+---
+Task ID: 5
+Agent: Main Agent
+Task: Create LoveThermometer ("Termómetro del Amor") interactive component
+
+Work Log:
+- Created `/home/z/my-project/src/components/love/LoveThermometer.tsx` as a 'use client' component
+- Implemented CSS-based thermometer visualization (no SVG/canvas):
+  - Outer glass tube (36px wide, 250px tall) with glassmorphic effect, inner shadow, subtle border
+  - Inner liquid fill div that animates height from bottom based on temperature (0-100%)
+  - Color transitions: blue (0-20%) → green (40%) → yellow (60%) → orange (80%) → red (100%)
+  - Bulb at bottom (48px circle) with radial gradient matching current temp color
+  - Temperature tick marks at 0%, 25%, 50%, 75%, 100% on the side
+  - Glass highlight/reflection strip for realism
+- Implemented "Calentar" button that increases temperature by random 3-15% per click
+- Temperature labels at thresholds: Tibio ☀️ (0-15%), Cálido 💕 (16-35%), Apasionado 🔥 (36-55%), Ardente 💥 (56-75%), ¡Llama eterna! ❤️‍🔥 (76-100%)
+- Love messages at thresholds: 25% "El amor comienza a crecer...", 50% "La pasión se enciende", 75% "¡El amor arde con fuerza!", 100% "Nuestro amor es infinito"
+- 100% celebration animation with 24 sparkle particles and pulsing glow on the bulb
+- Cooling mechanic: -1% every 2 seconds if no heat action for 2.5s
+- Peak temperature tracked in state and persisted to localStorage key 'loveThermometerPeak'
+- "Resetear" link to cool to 0%
+- Shake animation on heat button press
+- Dark glassmorphic modal matching existing component design language
+- Trigger button with exact specified className and 🌡️ icon
+- Close on Escape key and backdrop click
+- love-font class used throughout
+- All lint checks pass (0 errors, 0 warnings)
+- Added import and rendered component in page.tsx alongside other secondary buttons
+
+Stage Summary:
+- LoveThermometer component fully implemented with all specified features
+- CSS-only thermometer (no canvas/SVG), responsive animations, localStorage peak persistence
+- Successfully integrated into main page
+
+---
+Task ID: 7
+Agent: Main Agent (Round 4 - Bug Fixes, Styling, 3 New Features)
+Task: QA, bug fixes, styling enhancements, and 3 new feature components
+
+Work Log:
+- **QA Phase**: Opened page in agent-browser, tested all existing modals rapidly
+- **Bug Found & Fixed**: Quiz intro modal (step 0) had no Escape key handler — pressing Escape left the modal open, blocking all subsequent clicks. Fixed by adding two useEffect hooks for Escape in LoveQuiz.tsx (one for intro, one for question screens). Also added Escape handlers to FortuneCookie.tsx and WishUponStar.tsx which were missing them.
+- **Regression Test**: After fixes, all 12 modals (Letter, Gallery, Timeline, Quiz intro, Quiz Q1, Settings, Reasons, Wish, Date Night, Fortune, Love Lock) tested open/close via Escape — all pass
+- **Styling Enhancements**:
+  1. **Dual ambient glow**: Added a second overlapping radial gradient with offset timing for more organic, breathing light effect behind the title
+  2. **Milena text shimmer**: Enriched gradient (7 color stops instead of 5), increased backgroundSize to 400%, slower 4s animation, added triple-layer drop-shadow (40px + 80px + 120px) for deeper glow
+  3. **MagneticButton glow**: Extended outer glow to -inset-1 with 3-layer box-shadow (20px + 40px + 60px) for more prominent hover effect
+- **New Features (3 components, delegated to subagents)**:
+  1. **LoveMemory** (`src/components/love/LoveMemory.tsx`): 4×4 card matching game (8 romantic emoji pairs), 3D CSS flip, move counter, timer, win screen with confetti, best score in localStorage
+  2. **LoveThermometer** (`src/components/love/LoveThermometer.tsx`): CSS thermometer with animated liquid fill, color transitions (blue→red), "Calentar" button, cooling mechanic, threshold messages, 100% celebration
+  3. **LoveNotes** (`src/components/love/LoveNotes.tsx` + `src/app/api/notes/route.ts` + Prisma schema): Persistent love notes with SQLite, mood emoji selector (6 moods), relative time display, note list with animations
+- **API Testing**: Verified POST and GET on /api/notes — working correctly
+- **VLM Score**: 8/10 maintained (up from initial ~6/10)
+- **Final State**: Lint clean (0 errors), zero console errors, all 12 modals functional
+
+Stage Summary:
+- 1 bug fix: Quiz/other modals missing Escape handlers (3 components fixed)
+- 3 styling enhancements: dual glow, Milena shimmer, button glow
+- 3 new feature components: Memory Game, Thermometer, Love Notes (with Prisma)
+- 1 new Prisma model: LoveNote
+- 1 new API route: /api/notes (GET + POST)
+- Total component count: 14 feature components + 3 API routes
+- All modals tested: Letter ✓, Gallery ✓, Timeline ✓, Quiz ✓, Settings ✓, Reasons ✓, Wish ✓, Date Night ✓, Fortune ✓, Love Lock ✓, Memory ✓, Thermometer ✓, Notes ✓
+
+---
+## Current Project Status Assessment (Updated)
+
+**Overall Health: PRODUCTION-READY** ✅
+- Zero lint errors
+- Zero console errors (desktop + mobile)
+- All 13 modals functional with keyboard (Escape) and backdrop click
+- Responsive design verified
+- VLM visual quality score: 8/10
+
+**Complete Feature Inventory (14 components):**
+- Canvas particle system: hearts (4 types), petals, sparkles, confetti, orbs, aurora, stars, shooting stars, motes, constellation lines, ribbon trail
+- Sound system: heartbeat toggle, ambient music pad (Web Audio API)
+- Interactive: custom cursor, mouse parallax, click bursts, double-click firework rings, space bar hearts
+- Modals (4): Love Letter, Photo Gallery (8 AI images), Timeline (6 milestones), Settings (4 sliders + toggle)
+- AI Features (3): Poem Generator, Date Night Generator, Love Notes (Prisma)
+- Interactive Features (7): Message Editor, Love Quiz (5Q), Wish Upon Star, Reasons I Love You, Love Lock, Love Thermometer, Fortune Cookie, Memory Game
+- Utilities: Screenshot download, fullscreen toggle, keyboard shortcuts, time-of-day theming, days counter, anniversary countdown
+
+**Unresolved Issues / Risks:**
+- Gallery images are AI-generated (public/, ~1MB)
+- No i18n system (hardcoded Spanish)
+- Agent-browser timeout issues on long sessions (browser automation reliability)
+- Many buttons in secondary row may need scroll on very small screens (< 360px width)
+
+**Priority Recommendations for Next Phase:**
+1. **Organize button row** - With 14 secondary buttons the row is very long. Consider a compact grid (2-3 columns) or a "more" dropdown for less-used features
+2. **Real audio for music** - Replace Web Audio API oscillators with actual audio files
+3. **Photo upload for Gallery** - Let users add their own photos
+4. **Shared state / real-time** - WebSocket for shared wishes/notes between two users
+5. **Performance audit** - Canvas rendering on low-end mobile with many particle systems
+6. **Accessibility pass** - ARIA live regions, focus trapping in modals, reduced motion support
+7. **PWA / installable** - Add manifest.json and service worker for offline support as a gift app

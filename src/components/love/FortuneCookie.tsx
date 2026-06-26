@@ -55,6 +55,14 @@ export function FortuneCookie() {
     setOpen(true);
   }, []);
 
+  // Escape key to close
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); setPhase('closed'); } };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [open]);
+
   const handleCrack = useCallback(() => {
     setPhase('cracking');
     // Generate sparkles

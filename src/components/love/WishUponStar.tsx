@@ -57,6 +57,14 @@ export function WishUponStar() {
     }
   }, [open]);
 
+  // Escape key to close
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, [open]);
+
   const generateSparkles = useCallback(() => {
     const newSparkles = Array.from({ length: 16 }, () => ({
       id: sparkleIdRef.current++,
