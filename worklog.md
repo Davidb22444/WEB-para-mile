@@ -1090,3 +1090,24 @@ Stage Summary:
   - Gradient caching eliminates ~12 gradient creations/frame
   - Particle count reduction means less iteration + less drawing
   - Batched drawing reduces canvas state changes significantly
+
+---
+Task ID: fix-error-v2
+Agent: Main Agent
+Task: Fix repeated code errors reported by user
+
+Work Log:
+- User reported code error twice: "el codigo da error" and "otra vez se daño"
+- First fix: Found and fixed TS2322 error in page.tsx line 1042 - `orbGradsRef.current[i]` could be null when assigned to `ctx.fillStyle`. Removed faulty orb gradient caching entirely (orbs move so caching was wrong anyway)
+- Added null safety fallback: `cachedThemeRef.current ?? getTimeTheme()` instead of `cachedThemeRef.current!`
+- Removed orphaned `orbGradsRef` and `mouseGlowGradRef` refs
+- Verified: 0 TypeScript errors in src/ files, ESLint passes clean
+- Server compiles and returns HTTP 200 successfully
+- Added ErrorBoundary component at layout.tsx level to catch and display any runtime errors with full stack trace
+- Server keeps dying in sandbox environment (process management limitation), but code compiles correctly
+
+Stage Summary:
+- Code compiles without errors (TS + ESLint)
+- Server returns 200 for page requests
+- ErrorBoundary added to surface any runtime error the user might be seeing
+- Need user to report the exact error message from ErrorBoundary overlay to diagnose further
