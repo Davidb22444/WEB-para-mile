@@ -98,7 +98,6 @@ export function LoveThermometer() {
   const sparkleIdRef = useRef(0);
   const coolingRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const lastHeatRef = useRef(0);
-  const prevTempRef = useRef(0);
 
   // Load peak from localStorage
   useEffect(() => {
@@ -121,11 +120,7 @@ export function LoveThermometer() {
     coolingRef.current = setInterval(() => {
       const now = Date.now();
       if (now - lastHeatRef.current > 2500) {
-        setTemperature((prev) => {
-          const next = Math.max(0, prev - 1);
-          prevTempRef.current = next;
-          return next;
-        });
+        setTemperature((prev) => Math.max(0, prev - 1));
       }
     }, 2000);
 
@@ -171,7 +166,6 @@ export function LoveThermometer() {
     const increase = Math.floor(Math.random() * 13) + 3; // 3-15
     lastHeatRef.current = Date.now();
     const newTemp = Math.min(100, temperature + increase);
-    prevTempRef.current = newTemp;
     setTemperature(newTemp);
     if (newTemp > peak) {
       setPeak(newTemp);
@@ -186,7 +180,6 @@ export function LoveThermometer() {
 
   const reset = useCallback(() => {
     setTemperature(0);
-    prevTempRef.current = 0;
     setCelebration(false);
     setSparkles([]);
   }, []);

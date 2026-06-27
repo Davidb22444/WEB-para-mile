@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 
 interface PoemData {
   poem: string;
@@ -12,8 +12,9 @@ export function PoemGenerator() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [history, setHistory] = useState<PoemData[]>([]);
+  const [expanded, setExpanded] = useState(false);
 
-  const generate = useCallback(async () => {
+  const generate = async () => {
     setLoading(true);
     setError('');
     try {
@@ -28,13 +29,14 @@ export function PoemGenerator() {
         return;
       }
       setPoem(data);
+      setExpanded(true);
       setHistory((prev) => [data, ...prev].slice(0, 5));
     } catch {
       setError('Error de conexi\u00f3n');
     } finally {
       setLoading(false);
     }
-  }, []);
+  };
 
   if (loading) {
     return (
@@ -55,17 +57,21 @@ export function PoemGenerator() {
 
   return (
     <div className="flex flex-col items-center gap-2">
-      {poem && (
+      {poem && expanded && (
         <div className="text-center max-w-sm mx-auto px-4" style={{ animation: 'fadeInUp 0.8s ease both' }}>
           <div className="relative">
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 text-rose-400/20 text-[9px] tracking-[0.3em] uppercase love-font">
+            <button onClick={() => setExpanded(false)}
+              className="absolute -top-1 -right-1 z-10 w-6 h-6 rounded-full flex items-center justify-center transition-all hover:scale-110"
+              style={{ background: 'rgba(255,23,68,0.1)', border: '1px solid rgba(255,23,68,0.15)' }}>
+              <span className="text-rose-400/60 text-xs leading-none">&times;</span>
+            </button>
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 text-rose-400/30 text-[9px] tracking-[0.3em] uppercase love-font">
               {poem.style}
             </div>
             <div className="pt-3 pb-1.5 px-5 rounded-xl relative" style={{
               background: 'linear-gradient(160deg, rgba(255,23,68,0.04), rgba(255,64,129,0.03), transparent)',
               border: '1px solid rgba(255,23,68,0.06)',
             }}>
-              {/* Decorative quotation marks */}
               <span className="absolute top-2 left-3 text-rose-500/10 text-2xl leading-none love-font select-none">&ldquo;</span>
               <span className="absolute bottom-1 right-3 text-rose-500/10 text-2xl leading-none love-font select-none">&rdquo;</span>
               <p className="text-rose-200/45 text-xs md:text-sm leading-relaxed italic love-font whitespace-pre-line">

@@ -81,8 +81,6 @@ export function LoveSongLyrics() {
     setViewing(song);
   }, []);
 
-  const displaySong = viewing || current;
-
   return (
     <>
       {/* Trigger button */}
@@ -288,7 +286,6 @@ export function LoveSongLyrics() {
             @keyframes songSlideIn { from { opacity: 0; transform: translateY(20px) scale(0.95); } to { opacity: 1; transform: translateY(0) scale(1); } }
             @keyframes songFadeInUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
             @keyframes noteBounce { 0%,100%{transform:translateY(0);opacity:0.4}50%{transform:translateY(-10px);opacity:1} }
-            @keyframes gradientShift { 0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%} }
             .love-font { font-family: 'Playfair Display', Georgia, serif; }
           `}</style>
         </div>

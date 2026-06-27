@@ -2,8 +2,6 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 
-let _initialized = false;
-
 const STORAGE_KEY = 'loveReasons';
 const MAX_CHARS = 150;
 const MAX_REASONS = 30;
@@ -42,10 +40,11 @@ function padNum(n: number): string {
 }
 
 export function ReasonsLove() {
+  const initializedRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [reasons, setReasons] = useState<string[]>(() => {
-    if (typeof window === 'undefined' || _initialized) return DEFAULT_REASONS;
-    _initialized = true;
+    if (typeof window === 'undefined' || initializedRef.current) return DEFAULT_REASONS;
+    initializedRef.current = true;
     const stored = loadReasons();
     if (stored.length > 0) return stored;
     saveReasons(DEFAULT_REASONS);
@@ -115,12 +114,12 @@ export function ReasonsLove() {
       {/* Modal */}
       {open && (
         <div
-          className="fixed inset-0 z-[120] flex items-center justify-center p-4"
+          className="fixed inset-0 z-[150] flex items-center justify-center p-4"
           onClick={() => setOpen(false)}
           style={{ animation: 'reasonsFadeIn 0.35s ease' }}
         >
           {/* Backdrop */}
-          <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+          <div className="absolute inset-0 bg-black/80 backdrop-blur-lg" />
 
           {/* Modal card */}
           <div
@@ -186,7 +185,7 @@ export function ReasonsLove() {
                 <div className="reasons-scroll space-y-2">
                   {reasons.map((reason, index) => (
                     <div
-                      key={`${index}-${reason.slice(0, 10)}`}
+                      key={index}
                       className="group relative flex items-start gap-3 px-3.5 py-2.5 rounded-lg transition-all duration-300"
                       style={{
                         background: 'rgba(255,23,68,0.03)',
@@ -233,53 +232,7 @@ export function ReasonsLove() {
                 </div>
               </div>
 
-              {/* Add new reason */}
-              {reasons.length < MAX_REASONS && (
-                <div
-                  className="mt-4 flex items-center gap-2"
-                  style={{ animation: 'reasonsFadeInUp 0.4s ease 0.2s both' }}
-                >
-                  <input
-                    ref={inputRef}
-                    type="text"
-                    value={newReason}
-                    onChange={(e) => setNewReason(e.target.value.slice(0, MAX_CHARS))}
-                    onKeyDown={handleKeyDown}
-                    placeholder="Escribe una razón..."
-                    maxLength={MAX_CHARS}
-                    className="flex-1 bg-black/30 rounded-xl px-4 py-2.5 text-rose-100/90 text-xs leading-relaxed outline-none love-font placeholder:text-rose-400/20 transition-colors duration-200 focus:bg-black/40"
-                    style={{ border: '1px solid rgba(255,23,68,0.12)' }}
-                  />
-                  <button
-                    onClick={handleAdd}
-                    disabled={!newReason.trim()}
-                    className="shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-105 disabled:opacity-20 disabled:hover:scale-100"
-                    style={{
-                      background: newReason.trim()
-                        ? 'linear-gradient(135deg, rgba(255,23,68,0.25), rgba(255,64,129,0.2))'
-                        : 'rgba(255,23,68,0.08)',
-                      border: newReason.trim()
-                        ? '1px solid rgba(255,23,68,0.3)'
-                        : '1px solid rgba(255,23,68,0.08)',
-                    }}
-                    aria-label="Añadir razón"
-                  >
-                    <span className="text-rose-300/80 text-base leading-none select-none">+</span>
-                  </button>
-                </div>
-              )}
 
-              {/* Character count + max hint */}
-              <div className="flex items-center justify-between mt-2 px-1">
-                <p className="text-rose-500/20 text-[9px] love-font">
-                  {newReason.length}/{MAX_CHARS}
-                </p>
-                {reasons.length >= MAX_REASONS && (
-                  <p className="text-rose-500/30 text-[9px] love-font">
-                    Máximo {MAX_REASONS} razones
-                  </p>
-                )}
-              </div>
             </div>
           </div>
 

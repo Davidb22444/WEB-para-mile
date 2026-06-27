@@ -61,12 +61,12 @@ export function LoveTimeline({ open, onClose }: {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center"
+      className="fixed inset-0 z-[150] flex items-center justify-center"
       onClick={onClose}
       style={{ animation: 'timelineIn 0.5s cubic-bezier(0.16, 1, 0.3, 1)' }}
     >
       {/* Dark glassmorphic backdrop */}
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+      <div className="absolute inset-0 bg-black/80 backdrop-blur-lg" />
 
       {/* Scrollable content */}
       <div

@@ -157,7 +157,6 @@ export function LoveCompatibility() {
       ? getGlowIntensity(finalPct)
       : 0.1;
 
-  const ringSize = 180; // desktop, mobile handled via responsive class
   const glowColor = isSoulmate && phase === 'result'
     ? `rgba(255, 215, 0, ${glowIntensity})`
     : `rgba(244, 63, 94, ${glowIntensity})`;

@@ -1,22 +1,11 @@
 'use client';
 
-import { useEffect, useRef, useCallback, useState, useMemo } from 'react';
+import { useEffect, useRef, useCallback, useState } from 'react';
 import { GalleryModal } from '@/components/love/GalleryModal';
-import { MessageEditor } from '@/components/love/MessageEditor';
 import { PoemGenerator } from '@/components/love/PoemGenerator';
 import { SettingsPanel, useSettings } from '@/components/love/SettingsPanel';
-import { LoveQuiz } from '@/components/love/LoveQuiz';
-import { WishUponStar } from '@/components/love/WishUponStar';
 import { LoveTimeline } from '@/components/love/LoveTimeline';
 import { ReasonsLove } from '@/components/love/ReasonsLove';
-import { DateNightGenerator } from '@/components/love/DateNightGenerator';
-import { FortuneCookie } from '@/components/love/FortuneCookie';
-import { LoveLock } from '@/components/love/LoveLock';
-import { LoveMemory } from '@/components/love/LoveMemory';
-import { LoveNotes } from '@/components/love/LoveNotes';
-import { LoveThermometer } from '@/components/love/LoveThermometer';
-import { LoveSongLyrics } from '@/components/love/LoveSongLyrics';
-import { LoveCompatibility } from '@/components/love/LoveCompatibility';
 
 /* ═══════════════════════════════════════════
    Types
@@ -107,7 +96,7 @@ const LOVE_QUOTES = [
 ];
 
 // The day love began
-const LOVE_START_DATE = new Date('2024-01-01');
+const LOVE_START_DATE = new Date('2023-07-14');
 
 /* ═══════════════════════════════════════════
    Time-of-Day Color System
@@ -266,9 +255,9 @@ function LoveLetterModal({ open, onClose, onOpen }: {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4"
       onClick={onClose} style={{ animation: 'fadeIn 0.4s ease' }}>
-      <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/80 backdrop-blur-md" />
       <div className="relative max-w-lg w-full rounded-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
         style={{
@@ -323,17 +312,17 @@ function LoveLetterModal({ open, onClose, onOpen }: {
           </div>
 
           {/* Letter body */}
-          <div className="space-y-4 text-rose-100/75 leading-relaxed text-sm md:text-base love-font" style={{ fontStyle: 'italic' }}>
-            <p className="text-rose-200/90">Mi preciosa Milena,</p>
-            <p>Cada d\u00eda que pasa, me doy cuenta de lo afortunado que soy de tenerte en mi vida. Eres la luz que gu\u00eda mi camino, la sonrisa que alegra mis d\u00edas y el amor que llena mi coraz\u00f3n.</p>
-            <p>No hay un solo momento en el que no piense en ti. Tu voz es mi melod\u00eda favorita, tu abrazo es mi refugio seguro, y tu amor es el mayor regalo que la vida me ha dado.</p>
-            <p>Prometo amarte hoy, ma\u00f1ana y todos los d\u00edas de nuestra vida. Eres y siempre ser\u00e1s mi persona favorita en este mundo y en cualquier otro.</p>
+          <div className="space-y-4 text-rose-100/90 leading-relaxed text-sm md:text-base love-font" style={{ fontStyle: 'italic' }}>
+            <p className="text-rose-200/95">Mi preciosa Milena,</p>
+            <p>Cada dia que pasa me doy cuenta de lo afortunado que soy de tenerte en mi vida. Eres la luz que guia mi camino, la sonrisa que alegra mis dias y el amor que llena mi corazon.</p>
+            <p>No hay un solo momento en el que no piense en ti. Tu voz es mi melodia favorita, tu abrazo es mi refugio seguro, y tu amor es el mayor regalo que la vida me ha dado.</p>
+            <p>Prometo amarte hoy, manana y todos los dias de nuestra vida. Eres y siempre seras mi persona favorita en este mundo y en cualquier otro.</p>
             <p className="text-right text-rose-300/90 mt-6">
               Con todo mi amor,<br />
               <span className="text-lg font-bold not-italic" style={{
                 background: 'linear-gradient(135deg, #ff1744, #ff4081)',
                 WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
-              }}>Para Siempre Tuyo &#9829;</span>
+              }}>Para Siempre Tuyo ♥</span>
             </p>
           </div>
 
@@ -417,208 +406,86 @@ function HeartbeatLine() {
    Animated Days Counter + Anniversary Countdown
    ═══════════════════════════════════════════ */
 function DaysCounter() {
-  const [days, setDays] = useState(0);
+  const [display, setDisplay] = useState({ years: 0, months: 0, days: 0 });
   const [timeStr, setTimeStr] = useState('');
-  const [visible, setVisible] = useState(false);
   const [nextAnniversary, setNextAnniversary] = useState('');
-  const [countDone, setCountDone] = useState(false);
 
-  useEffect(() => {
-    const t = setTimeout(() => setVisible(true), 3000);
-    return () => clearTimeout(t);
+  const calcDiff = useCallback(() => {
+    const now = new Date();
+    const start = new Date(LOVE_START_DATE);
+    let y = now.getFullYear() - start.getFullYear();
+    let m = now.getMonth() - start.getMonth();
+    let d = now.getDate() - start.getDate();
+    if (d < 0) { m--; const prev = new Date(now.getFullYear(), now.getMonth(), 0); d += prev.getDate(); }
+    if (m < 0) { y--; m += 12; }
+    return { years: y, months: m, days: d };
   }, []);
 
   useEffect(() => {
-    if (!visible) return;
-    const diff = Math.floor((Date.now() - LOVE_START_DATE.getTime()) / 86400000);
-    let current = 0;
-    const step = Math.max(1, Math.floor(diff / 60));
-    const interval = setInterval(() => {
-      current = Math.min(current + step, diff);
-      setDays(current);
-      if (current >= diff) { clearInterval(interval); setCountDone(true); }
-    }, 30);
-    return () => clearInterval(interval);
-  }, [visible]);
-
-  // Live time ticker + anniversary countdown
-  useEffect(() => {
-    if (!visible) return;
     const tick = () => {
       const now = new Date();
       setTimeStr(now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
-      // Calculate next anniversary
-      const startYear = LOVE_START_DATE.getFullYear();
-      const yearsTogether = now.getFullYear() - startYear;
-      const nextAnnivDate = new Date(startYear + yearsTogether + 1, LOVE_START_DATE.getMonth(), LOVE_START_DATE.getDate());
-      const diffMs = nextAnnivDate.getTime() - now.getTime();
-      const diffDays = Math.ceil(diffMs / 86400000);
-      setNextAnniversary(`${diffDays} d\u00edas para nuestro aniversario #${yearsTogether + 1}`);
+      const full = calcDiff();
+      setDisplay(full);
+      const currentYear = now.getFullYear();
+      let nextAnnivDate = new Date(currentYear, LOVE_START_DATE.getMonth(), LOVE_START_DATE.getDate());
+      if (nextAnnivDate.getTime() < now.getTime()) {
+        nextAnnivDate = new Date(currentYear + 1, LOVE_START_DATE.getMonth(), LOVE_START_DATE.getDate());
+      }
+      const annivNumber = nextAnnivDate.getFullYear() - LOVE_START_DATE.getFullYear();
+      let diffMs = nextAnnivDate.getTime() - now.getTime();
+      const totalDays = Math.ceil(diffMs / 86400000);
+      const m = Math.floor(totalDays / 30);
+      const d = totalDays % 30;
+      setNextAnniversary(`\u00a1Faltan ${m} meses y ${d} d\u00edas para nuestro aniversario #${annivNumber}!`);
     };
     tick();
-    const id = setInterval(tick, 1000);
+    const id = setInterval(tick, 60000);
     return () => clearInterval(id);
-  }, [visible]);
-
-  if (!visible) return null;
+  }, [calcDiff]);
 
   return (
-    <div className="mt-3 md:mt-4 text-center pointer-events-none" style={{ animation: 'fadeInUp 1s ease both' }}>
-      <p className="text-rose-200/60 text-[10px] md:text-xs tracking-[0.25em] uppercase mb-1 love-font" style={{ textShadow: '0 0 12px rgba(255,64,129,0.3)' }}>
+    <div className="mt-3 md:mt-4 text-center pointer-events-none" style={{ animation: 'fadeInUp 1s ease 3s both' }}>
+      <p className="text-rose-200/85 text-[10px] md:text-xs tracking-[0.25em] uppercase mb-1 love-font" style={{ textShadow: '0 0 12px rgba(255,64,129,0.4)' }}>
         te amo desde hace
       </p>
-      <div className="flex items-baseline justify-center gap-1.5 relative">
-        {countDone && (
-          <span className="absolute inset-0 rounded-full" style={{
-            background: 'radial-gradient(circle, rgba(255,64,129,0.3) 0%, transparent 70%)',
-            animation: 'daysGlowPulse 2s ease-in-out infinite',
-          }} />
-        )}
-        <span className="text-2xl md:text-3xl font-bold tabular-nums love-font relative" style={{
+      <div className="flex flex-wrap items-baseline justify-center gap-x-2 gap-y-1 relative">
+        <span className="text-lg sm:text-2xl md:text-3xl font-bold tabular-nums love-font relative" style={{
           background: 'linear-gradient(135deg, #ff4081, #ff80ab, #ffd1dc)',
           WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
           filter: 'drop-shadow(0 0 15px rgba(255,64,129,0.5))',
-        }}>{days.toLocaleString()}</span>
-        <span className="text-rose-200/70 text-xs md:text-sm love-font" style={{ textShadow: '0 0 8px rgba(255,64,129,0.2)' }}>d\u00edas</span>
+        }}>{display.years}</span>
+        <span className="text-rose-200/70 text-[10px] sm:text-xs md:text-sm love-font" style={{ textShadow: '0 0 8px rgba(255,64,129,0.2)' }}>
+          {display.years === 1 ? 'a\u00f1o' : 'a\u00f1os'}
+        </span>
+        <span className="text-rose-300/40 text-base sm:text-lg mx-0.5 hidden xs:inline">&middot;</span>
+        <span className="text-lg sm:text-2xl md:text-3xl font-bold tabular-nums love-font relative" style={{
+          background: 'linear-gradient(135deg, #ff80ab, #ffd1dc, #ff4081)',
+          WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
+          filter: 'drop-shadow(0 0 15px rgba(255,64,129,0.5))',
+        }}>{display.months}</span>
+        <span className="text-rose-200/70 text-[10px] sm:text-xs md:text-sm love-font" style={{ textShadow: '0 0 8px rgba(255,64,129,0.2)' }}>
+          {display.months === 1 ? 'mes' : 'meses'}
+        </span>
+        <span className="text-rose-300/40 text-base sm:text-lg mx-0.5 hidden xs:inline">&middot;</span>
+        <span className="text-lg sm:text-2xl md:text-3xl font-bold tabular-nums love-font relative" style={{
+          background: 'linear-gradient(135deg, #ffd1dc, #ff4081, #ff80ab)',
+          WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
+          filter: 'drop-shadow(0 0 15px rgba(255,64,129,0.5))',
+        }}>{display.days}</span>
+        <span className="text-rose-200/70 text-[10px] sm:text-xs md:text-sm love-font" style={{ textShadow: '0 0 8px rgba(255,64,129,0.2)' }}>
+          {display.days === 1 ? 'd\u00eda' : 'd\u00edas'}
+        </span>
       </div>
       {timeStr && (
-        <p className="text-rose-500/20 text-[10px] tracking-[0.15em] tabular-nums mt-0.5 love-font">{timeStr}</p>
+        <p className="text-rose-400/40 text-[10px] tracking-[0.15em] tabular-nums mt-0.5 love-font">{timeStr}</p>
       )}
       {nextAnniversary && (
-        <p className="text-rose-400/15 text-[8px] md:text-[9px] tracking-[0.15em] mt-1 love-font">
+        <p className="text-rose-400/35 text-[8px] md:text-[9px] tracking-[0.15em] mt-1 love-font">
           {nextAnniversary}
         </p>
       )}
     </div>
-  );
-}
-
-/* ═══════════════════════════════════════════
-   Sound Toggle (Heartbeat + Ambient Music)
-   ═══════════════════════════════════════════ */
-function SoundToggle() {
-  const [mode, setMode] = useState<'off' | 'heartbeat' | 'music'>('off');
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const ambientNodesRef = useRef<OscillatorNode[]>([]);
-  const ambientGainsRef = useRef<GainNode[]>([]);
-
-  const stopAll = useCallback(() => {
-    if (intervalRef.current) { clearInterval(intervalRef.current); intervalRef.current = null; }
-    ambientNodesRef.current.forEach(n => { try { n.stop(); } catch {} });
-    ambientNodesRef.current = [];
-    ambientGainsRef.current = [];
-    if (audioCtxRef.current) { audioCtxRef.current.close(); audioCtxRef.current = null; }
-  }, []);
-
-  const playHeartbeat = useCallback(() => {
-    stopAll();
-    const ctx = new AudioContext();
-    audioCtxRef.current = ctx;
-
-    const beat = () => {
-      if (ctx.state === 'closed') return;
-      const now = ctx.currentTime;
-      const osc1 = ctx.createOscillator();
-      const gain1 = ctx.createGain();
-      osc1.type = 'sine';
-      osc1.frequency.setValueAtTime(60, now);
-      osc1.frequency.exponentialRampToValueAtTime(40, now + 0.15);
-      gain1.gain.setValueAtTime(0.25, now);
-      gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-      osc1.connect(gain1).connect(ctx.destination);
-      osc1.start(now); osc1.stop(now + 0.25);
-      const osc2 = ctx.createOscillator();
-      const gain2 = ctx.createGain();
-      osc2.type = 'sine';
-      osc2.frequency.setValueAtTime(80, now + 0.2);
-      osc2.frequency.exponentialRampToValueAtTime(50, now + 0.35);
-      gain2.gain.setValueAtTime(0.12, now + 0.2);
-      gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-      osc2.connect(gain2).connect(ctx.destination);
-      osc2.start(now + 0.2); osc2.stop(now + 0.4);
-    };
-
-    beat();
-    intervalRef.current = setInterval(beat, 1200);
-    setMode('heartbeat');
-  }, [stopAll]);
-
-  const playAmbient = useCallback(() => {
-    stopAll();
-    const ctx = new AudioContext();
-    audioCtxRef.current = ctx;
-
-    // Create a lush ambient pad: C major 7th chord with slow LFO modulation
-    const freqs = [130.81, 164.81, 196.00, 246.94]; // C3, E3, G3, B3
-    const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0, ctx.currentTime);
-    masterGain.gain.linearRampToValueAtTime(0.06, ctx.currentTime + 2);
-    masterGain.connect(ctx.destination);
-
-    const lfo = ctx.createOscillator();
-    const lfoGain = ctx.createGain();
-    lfo.type = 'sine';
-    lfo.frequency.setValueAtTime(0.15, ctx.currentTime);
-    lfoGain.gain.setValueAtTime(3, ctx.currentTime);
-    lfo.connect(lfoGain);
-    lfo.start(ctx.currentTime);
-
-    const oscs: OscillatorNode[] = [];
-    const gains: GainNode[] = [];
-    freqs.forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(freq, ctx.currentTime);
-      lfoGain.connect(osc.frequency);
-      gain.gain.setValueAtTime(0, ctx.currentTime);
-      gain.gain.linearRampToValueAtTime(0.15, ctx.currentTime + 2 + i * 0.5);
-      // Slow volume breathing
-      const breathLfo = ctx.createOscillator();
-      const breathGain = ctx.createGain();
-      breathLfo.type = 'sine';
-      breathLfo.frequency.setValueAtTime(0.05 + i * 0.02, ctx.currentTime);
-      breathGain.gain.setValueAtTime(0.04, ctx.currentTime);
-      breathLfo.connect(breathGain);
-      breathGain.connect(gain.gain);
-      breathLfo.start(ctx.currentTime);
-      osc.connect(gain).connect(masterGain);
-      osc.start(ctx.currentTime);
-      oscs.push(osc);
-      gains.push(gain);
-    });
-
-    ambientNodesRef.current = [lfo, ...oscs];
-    ambientGainsRef.current = gains;
-    setMode('music');
-  }, [stopAll]);
-
-  const cycleMode = () => {
-    if (mode === 'off') playHeartbeat();
-    else if (mode === 'heartbeat') playAmbient();
-    else { stopAll(); setMode('off'); }
-  };
-
-  const labels = { off: 'Sin sonido', heartbeat: 'Latido', music: 'M\u00fasica ambiental' };
-  const icons = { off: '\ud83d\udd07', heartbeat: '\ud83d\udc93', music: '\ud83c\udfb5' };
-
-  return (
-    <button onClick={cycleMode} aria-label={labels[mode]}
-      className="absolute top-4 right-16 z-20 w-11 h-11 rounded-full flex items-center justify-center transition-all duration-300 hover:scale-110 group"
-      style={{
-        background: mode !== 'off' ? 'rgba(255,23,68,0.12)' : 'rgba(255,23,68,0.06)',
-        border: `1px solid ${mode !== 'off' ? 'rgba(255,23,68,0.25)' : 'rgba(255,23,68,0.12)'}`,
-        backdropFilter: 'blur(8px)',
-        boxShadow: mode !== 'off' ? '0 0 15px rgba(255,23,68,0.15)' : 'none',
-      }}>
-      <span className="text-base transition-transform duration-300" style={{
-        animation: mode === 'heartbeat' ? 'heartBeat 1.2s ease-in-out infinite' : mode === 'music' ? 'musicPulse 2s ease-in-out infinite' : 'none',
-      }}>{icons[mode]}</span>
-      <span className="absolute -bottom-5 left-1/2 -translate-x-1/2 text-rose-400/0 group-hover:text-rose-400/50 text-[8px] tracking-wider uppercase whitespace-nowrap transition-all duration-300 love-font pointer-events-none">
-        {labels[mode]}
-      </span>
-    </button>
   );
 }
 
@@ -679,9 +546,9 @@ export default function LovePage() {
 
   // Confetti burst callback
   const triggerConfetti = useCallback((cx: number, cy: number) => {
-    for (let i = 0; i < 80; i++) {
-      const angle = (Math.PI * 2 * i) / 80 + (Math.random() - 0.5) * 0.5;
-      const speed = 3 + Math.random() * 8;
+    for (let i = 0; i < 40; i++) {
+      const angle = (Math.PI * 2 * i) / 40 + (Math.random() - 0.5) * 0.5;
+      const speed = 3 + Math.random() * 7;
       const shapes: Confetti['shape'][] = ['rect', 'circle', 'heart'];
       confettiRef.current.push({
         x: cx, y: cy,
@@ -770,7 +637,7 @@ export default function LovePage() {
     if (!ctx) return;
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1);
       canvas.width = window.innerWidth * dpr;
       canvas.height = window.innerHeight * dpr;
       canvas.style.width = window.innerWidth + 'px';
@@ -803,25 +670,25 @@ export default function LovePage() {
       'rgba(255,23,68,0.06)', 'rgba(255,64,129,0.05)', 'rgba(245,0,87,0.06)',
       'rgba(233,30,99,0.04)', 'rgba(252,92,125,0.05)', 'rgba(255,128,171,0.04)',
     ];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 5; i++) {
       orbsRef.current.push({
         x: Math.random() * W(), y: Math.random() * H(),
-        radius: 120 + Math.random() * 280, color: orbColors[i % orbColors.length],
-        vx: (Math.random() - 0.5) * 0.25, vy: (Math.random() - 0.5) * 0.25,
-        opacity: 0.4 + Math.random() * 0.6, pulse: Math.random() * Math.PI * 2,
+        radius: 150 + Math.random() * 250, color: orbColors[i % orbColors.length],
+        vx: (Math.random() - 0.5) * 0.15, vy: (Math.random() - 0.5) * 0.15,
+        opacity: 0.3 + Math.random() * 0.4, pulse: Math.random() * Math.PI * 2,
       });
     }
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 4; i++) {
       const h = createHeart('floating');
       if ('x' in h) { h.y = Math.random() * H(); h.life = Math.random() * h.maxLife; heartsRef.current.push(h); }
     }
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 2; i++) {
       const p = createPetal();
       if ('x' in p) { p.y = Math.random() * H(); p.life = Math.random() * p.maxLife; petalsRef.current.push(p); }
     }
 
-    // Initialize motes (floating dust near center)
-    for (let i = 0; i < 15; i++) {
+    // Initialize motes
+    for (let i = 0; i < 8; i++) {
       motesRef.current.push({
         x: W() * 0.2 + Math.random() * W() * 0.6,
         y: H() * 0.15 + Math.random() * H() * 0.5,
@@ -847,9 +714,9 @@ export default function LovePage() {
       parallaxRef.current = { x: px, y: py };
       ribbonRef.current.push({ x: m.x, y: m.y, age: 0 });
       if (ribbonRef.current.length > 15) ribbonRef.current.shift();
-      // Throttled particle spawning - only every 3rd move event
+      // Throttled particle spawning
       mouseSpawnGateRef.current++;
-      if (mouseSpawnGateRef.current % 3 !== 0) return;
+      if (mouseSpawnGateRef.current % 5 !== 0) return;
       const s = settingsRef.current;
       const trailCount = Math.min(Math.floor(m.speed / 15 * (s.trailIntensity / 50)) + 1, 3);
       for (let i = 0; i < trailCount; i++) {
@@ -986,9 +853,9 @@ export default function LovePage() {
         return true;
       });
 
-      // ── Aurora Borealis (only every 2nd frame, reduced resolution) ──
+      // ── Aurora Borealis (throttled) ──
       const auroraI = s.auroraIntensity / 100;
-      if (auroraI > 0.05 && frame % 2 === 0) {
+      if (auroraI > 0.05 && frame % 4 === 0) {
         auroraPhaseRef.current += 0.003;
         const phase = auroraPhaseRef.current;
         ctx.save();
@@ -1077,10 +944,10 @@ export default function LovePage() {
 
       // ── Spawn ──
       const densityMult = s.particleDensity / 50;
-      const maxFloating = Math.floor(6 + densityMult * 6);
-      const maxPetals = Math.floor(3 + densityMult * 4);
-      const spawnRate = Math.max(20, Math.floor(60 / densityMult));
-      const petalRate = Math.max(30, Math.floor(80 / densityMult));
+      const maxFloating = Math.floor(3 + densityMult * 3);
+      const maxPetals = Math.floor(1 + densityMult * 2);
+      const spawnRate = Math.max(30, Math.floor(80 / densityMult));
+      const petalRate = Math.max(45, Math.floor(120 / densityMult));
 
       if (frame % spawnRate === 0 && heartsRef.current.filter(x => x.type === 'floating').length < maxFloating) {
         const h = createHeart('floating');
@@ -1182,28 +1049,7 @@ export default function LovePage() {
         return true;
       });
 
-      // ── Constellation Lines (simplified: max 8 checks) ──
-      const floatingHearts = heartsRef.current.filter(ht => ht.type === 'floating' && 'x' in ht);
-      if (floatingHearts.length <= 15) { // Only compute if manageable count
-        ctx.save();
-        ctx.lineWidth = 0.5;
-        ctx.strokeStyle = 'rgba(255,128,171,0.04)';
-        ctx.beginPath();
-        for (let i = 0; i < floatingHearts.length; i++) {
-          for (let j = i + 1; j < floatingHearts.length; j++) {
-            const a = floatingHearts[i]; const b = floatingHearts[j];
-            const dx = a.x - b.x; const dy = a.y - b.y;
-            // Skip sqrt - use squared distance
-            const distSq = dx * dx + dy * dy;
-            if (distSq < 14400) { // 120^2
-              ctx.moveTo(a.x, a.y);
-              ctx.lineTo(b.x, b.y);
-            }
-          }
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
+
 
       // ── Floating Motes (batched) ──
       ctx.save();
@@ -1224,17 +1070,17 @@ export default function LovePage() {
       ctx.fill();
       ctx.restore();
 
-      // ── Parallax DOM update (throttled) ──
-      if (frame % 3 === 0 && contentRef.current) {
+      // ── Parallax DOM update ──
+      if (frame % 6 === 0 && contentRef.current) {
         const p = parallaxRef.current;
         contentRef.current.style.transform = `translate3d(${p.x}px, ${p.y}px, 0px)`;
       }
 
-      // ── Limits (reduced from before) ──
-      if (heartsRef.current.length > 100) heartsRef.current = heartsRef.current.slice(-100);
-      if (sparklesRef.current.length > 100) sparklesRef.current = sparklesRef.current.slice(-100);
-      if (petalsRef.current.length > 8) petalsRef.current = petalsRef.current.slice(-8);
-      if (confettiRef.current.length > 80) confettiRef.current = confettiRef.current.slice(-80);
+      // ── Limits ──
+      if (heartsRef.current.length > 50) heartsRef.current = heartsRef.current.slice(-50);
+      if (sparklesRef.current.length > 60) sparklesRef.current = sparklesRef.current.slice(-60);
+      if (petalsRef.current.length > 5) petalsRef.current = petalsRef.current.slice(-5);
+      if (confettiRef.current.length > 40) confettiRef.current = confettiRef.current.slice(-40);
 
       glowRef.current *= 0.95;
       animFrameRef.current = requestAnimationFrame(animate);
@@ -1323,8 +1169,8 @@ export default function LovePage() {
   }, []);
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-[#08020a] select-none">
-      <canvas ref={canvasRef} className="absolute inset-0 z-0"
+    <div className="relative min-h-screen w-full overflow-y-auto bg-[#08020a] select-none">
+      <canvas ref={canvasRef} className="fixed inset-0 z-0"
         style={{ cursor: isTouchDevice ? 'default' : 'none' }} />
 
       {/* Custom Cursor */}
@@ -1344,9 +1190,6 @@ export default function LovePage() {
           </svg>
         </div>
       )}
-
-      {/* Sound Toggle */}
-      <SoundToggle />
 
       {/* Top-right control cluster */}
       <div className={`absolute top-4 right-4 z-20 flex items-center gap-2 transition-opacity duration-500 ${isFullscreen ? 'opacity-0 pointer-events-none' : ''}`}>
@@ -1402,22 +1245,16 @@ export default function LovePage() {
       <div className="pointer-events-none fixed inset-0 z-[2]"
         style={{ background: 'radial-gradient(ellipse at center, transparent 40%, rgba(5,1,3,0.7) 100%)' }} />
 
-      {/* Noise */}
-      <div className="pointer-events-none fixed inset-0 z-[3] opacity-[0.03]" style={{
-        backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
-        backgroundRepeat: 'repeat', backgroundSize: '128px 128px',
-      }} />
+
 
       {/* ── Main Content ── */}
-      <div ref={contentRef} className="relative z-10 flex min-h-screen flex-col items-center justify-center px-4 will-change-transform">
+      <div ref={contentRef} className="relative z-10 flex min-h-screen flex-col items-center justify-center px-3 sm:px-4 py-8 sm:py-12 will-change-transform overflow-y-auto">
         {mounted && (
           <>
-            <FloatingHeart delay={0} left="8%" size="text-xl md:text-2xl" />
-            <FloatingHeart delay={2} left="88%" size="text-lg md:text-xl" />
-            <FloatingHeart delay={3.5} left="18%" size="text-base md:text-lg" />
-            <FloatingHeart delay={5} left="78%" size="text-xl md:text-2xl" />
-            <FloatingHeart delay={1.5} left="4%" size="text-sm md:text-base" />
-            <FloatingHeart delay={7} left="92%" size="text-base md:text-lg" />
+            <FloatingHeart delay={0} left="10%" size="text-lg md:text-xl" />
+            <FloatingHeart delay={2.5} left="85%" size="text-lg md:text-xl" />
+            <FloatingHeart delay={5} left="20%" size="text-base md:text-lg" />
+            <FloatingHeart delay={7.5} left="80%" size="text-base md:text-lg" />
           </>
         )}
 
@@ -1437,8 +1274,8 @@ export default function LovePage() {
               style={{ animation: 'fadeInDown 1s ease 0.5s both' }}>
               <div className="h-px w-8 md:w-14 bg-gradient-to-r from-transparent to-rose-400/25" />
               <span className="text-xl md:text-2xl" style={{ animation: 'heartBeat 1.2s ease-in-out infinite', filter: 'drop-shadow(0 0 8px rgba(255,23,68,0.4))' }}>&#10084;&#65039;</span>
-              <p className="text-rose-200/70 text-[10px] md:text-xs tracking-[0.4em] uppercase font-light love-font"
-                style={{ textShadow: '0 0 20px rgba(255,64,129,0.2)' }}>
+              <p className="text-rose-200/90 text-[10px] md:text-xs tracking-[0.4em] uppercase font-light love-font"
+                style={{ textShadow: '0 0 20px rgba(255,64,129,0.3)' }}>
                 para ti, siempre
               </p>
               {timeLabel && (
@@ -1450,14 +1287,14 @@ export default function LovePage() {
             </div>
 
             {/* I Love */}
-            <h1 className="text-5xl sm:text-6xl md:text-8xl lg:text-9xl font-bold tracking-tight mb-2 md:mb-3"
+            <h1 className="text-4xl sm:text-6xl md:text-8xl lg:text-9xl font-bold tracking-tight mb-2 md:mb-3"
               style={{
                 fontFamily: "'Playfair Display', Georgia, serif",
                 background: 'linear-gradient(135deg, #ff2d55 0%, #ff4081 20%, #ff80ab 40%, #ffd1dc 50%, #ff80ab 60%, #ff4081 80%, #ff2d55 100%)',
                 backgroundSize: '400% 400%',
                 WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent', backgroundClip: 'text',
-                animation: 'gradientShift 5s ease infinite, textFloat 3.5s ease-in-out infinite, titlePulse 4s ease-in-out infinite',
-                filter: 'drop-shadow(0 0 30px rgba(255,23,68,0.5)) drop-shadow(0 0 60px rgba(255,64,129,0.25)) drop-shadow(0 0 90px rgba(255,100,150,0.1))',
+                animation: 'gradientShiftSlow 8s ease infinite, textFloat 4s ease-in-out infinite, titlePulse 6s ease-in-out infinite',
+                filter: 'drop-shadow(0 0 30px rgba(255,23,68,0.4))',
               }}>I Love</h1>
 
             {/* Decorative divider between I Love and Milena */}
@@ -1476,8 +1313,8 @@ export default function LovePage() {
                 background: 'linear-gradient(135deg, #ffffff 0%, #ffe0e8 15%, #ffb6c8 30%, #ffd1dc 45%, #ffffff 55%, #ffc1d6 70%, #ffd1dc 85%, #ffffff 100%)',
                 backgroundSize: '400% 400%',
                 WebkitBackgroundClip: 'text', backgroundClip: 'text',
-                animation: 'gradientShift 4s ease infinite',
-                filter: 'drop-shadow(0 0 40px rgba(255,23,68,0.55)) drop-shadow(0 0 80px rgba(255,64,129,0.35)) drop-shadow(0 0 120px rgba(255,100,150,0.15))',
+                animation: 'gradientShiftSlow 8s ease infinite',
+                filter: 'drop-shadow(0 0 30px rgba(255,23,68,0.4))',
                 marginTop: '-0.05em', lineHeight: 1,
                 fontSize: 'clamp(3.5rem, 10vw, 11rem)',
                 fontWeight: 900, letterSpacing: '-0.02em',
@@ -1492,7 +1329,7 @@ export default function LovePage() {
             {/* Rotating quote */}
             <div className="h-10 md:h-14 flex items-center justify-center overflow-hidden relative pointer-events-none">
               {showQuote && (
-                <p key={quoteIdx} className="text-rose-100/55 text-xs md:text-sm tracking-[0.18em] italic love-font max-w-md px-4"
+                <p key={quoteIdx} className="text-rose-100/85 text-xs md:text-sm tracking-[0.18em] italic love-font max-w-md px-4"
                   style={{
                     animation: 'quoteSlideIn 1.2s cubic-bezier(0.16, 1, 0.3, 1) both',
                     textShadow: '0 0 15px rgba(255,64,129,0.15)',
@@ -1536,69 +1373,16 @@ export default function LovePage() {
                 <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
                   style={{ boxShadow: '0 0 25px rgba(255,64,129,0.15), inset 0 0 25px rgba(255,64,129,0.05)' }} />
               </MagneticButton>
-              <MagneticButton onClick={() => setTimelineOpen(true)}
-                className="!px-4 !py-2"
-                style={{
-                  background: 'linear-gradient(135deg, rgba(255,182,193,0.12), rgba(255,105,135,0.12))',
-                  border: '1px solid rgba(255,105,135,0.2)', backdropFilter: 'blur(10px)',
-                }}>
-                <span className="text-base transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">&#9203;</span>
-                <span className="text-rose-300/70 text-[11px] tracking-widest uppercase love-font group-hover:text-rose-200 transition-colors">
-                  Timeline
-                </span>
-                <span className="absolute inset-0 rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-500"
-                  style={{ boxShadow: '0 0 25px rgba(255,105,135,0.15), inset 0 0 25px rgba(255,105,135,0.05)' }} />
-              </MagneticButton>
             </div>
-            {/* Row 2: Secondary buttons - compact scrollable grid */}
-            <div className="max-h-[280px] md:max-h-[320px] overflow-y-auto w-full max-w-md md:max-w-lg px-1" style={{ scrollbarWidth: 'none' }}>
-              <div className="flex flex-wrap gap-1.5 md:gap-2 justify-center">
-                <PoemGenerator />
-                <MessageEditor />
-                <ReasonsLove />
-                <LoveQuiz />
-                <WishUponStar />
-                <DateNightGenerator />
-                <FortuneCookie />
-                <LoveLock />
-                <LoveMemory />
-                <LoveThermometer />
-                <LoveNotes />
-                <LoveSongLyrics />
-                <LoveCompatibility />
-              </div>
+            {/* Row 2: Secondary buttons */}
+            <div className="flex flex-wrap gap-2 justify-center">
+              <PoemGenerator />
+              <ReasonsLove />
             </div>
           </div>
         </div>
 
-        {/* Bottom hint */}
-        <div className="absolute bottom-5 md:bottom-7 left-1/2 -translate-x-1/2 text-center pointer-events-none"
-          style={{ animation: 'fadeInUp 1s ease 2.5s both' }}>
-          <div className="flex items-center gap-2.5 justify-center mb-2.5 relative">
-            <div className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-8 rounded-full pointer-events-none" style={{
-              background: 'radial-gradient(ellipse, rgba(255,64,129,0.08) 0%, transparent 70%)',
-              animation: 'hintGlow 3s ease-in-out infinite',
-            }} />
-            <div className="h-px w-10 md:w-16 bg-gradient-to-r from-transparent to-rose-400/20" />
-            <svg width="10" height="10" viewBox="0 0 10 10" className="opacity-30">
-              <path d="M5 0L6 4L10 5L6 6L5 10L4 6L0 5L4 4Z" fill="#ff80ab"/>
-            </svg>
-            <p className="text-rose-200/40 text-[10px] md:text-xs tracking-[0.22em] uppercase love-font relative"
-              style={{ textShadow: '0 0 12px rgba(255,64,129,0.15)' }}>
-              mueve el cursor &middot; haz clic &middot; siente el amor
-            </p>
-            <svg width="10" height="10" viewBox="0 0 10 10" className="opacity-30">
-              <path d="M5 0L6 4L10 5L6 6L5 10L4 6L0 5L4 4Z" fill="#ff80ab"/>
-            </svg>
-            <div className="h-px w-10 md:w-16 bg-gradient-to-l from-transparent to-rose-400/20" />
-          </div>
-          <div className="flex justify-center items-center gap-1.5 md:gap-2">
-            {[{ sym: '&#9829;', color: 'text-rose-400/30' }, { sym: '&#10022;', color: 'text-rose-300/20' }, { sym: '&#9829;', color: 'text-rose-300/20' }, { sym: '&#10022;', color: 'text-rose-400/30' }, { sym: '&#9829;', color: 'text-rose-400/30' }].map((item, i) => (
-              <span key={i} className={`${item.color} text-[10px] md:text-xs`} dangerouslySetInnerHTML={{ __html: item.sym }}
-                style={{ animation: `heartWave 2s ease-in-out infinite ${i * 0.15}s`, transformOrigin: 'center bottom' }}></span>
-            ))}
-          </div>
-        </div>
+
       </div>
 
       <LoveLetterModal open={letterOpen} onClose={() => setLetterOpen(false)} onOpen={handleLetterOpen} />
@@ -1608,6 +1392,7 @@ export default function LovePage() {
 
       <style jsx global>{`
         @keyframes gradientShift { 0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%} }
+        @keyframes gradientShiftSlow { 0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%} }
         @keyframes textFloat { 0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)} }
         @keyframes heartBeat { 0%,100%{transform:scale(1)}14%{transform:scale(1.25)}28%{transform:scale(1)}42%{transform:scale(1.15)}56%{transform:scale(1)} }
         @keyframes fadeInUp { from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:translateY(0)} }
@@ -1717,7 +1502,7 @@ function MagneticButton({ children, onClick, style, className = '' }: {
 function CharReveal({ text, visible, baseStyle, delay = 0, stagger = 60 }: {
   text: string; visible: boolean; baseStyle: React.CSSProperties; delay?: number; stagger?: number;
 }) {
-  const chars = useMemo(() => text.split(''), [text]);
+  const chars = text.split('');
   return (
     <h1 style={{
       ...baseStyle,

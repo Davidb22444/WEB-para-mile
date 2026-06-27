@@ -3,27 +3,21 @@
 import { useState, useEffect, useCallback } from 'react';
 
 const GALLERY_IMAGES = [
-  { src: '/gallery/roses.png', caption: 'Rosas para ti' },
-  { src: '/gallery/sunset.png', caption: 'Atardeceres juntos' },
-  { src: '/gallery/garden.png', caption: 'Nuestro jard\u00edn secreto' },
-  { src: '/gallery/dinner.png', caption: 'Cenas rom\u00e1nticas' },
-  { src: '/gallery/stars.png', caption: 'Bajo las estrellas' },
-  { src: '/gallery/hearts.png', caption: 'Momentos \u00edntimos' },
-  { src: '/gallery/lake.png', caption: 'Nuestro lago del coraz\u00f3n' },
-  { src: '/gallery/cafe.png', caption: 'Noches en Par\u00eds' },
+  { src: '/gallery/IMG20250628181405.jpg', caption: 'Nuestro momento especial' },
+  { src: '/gallery/IMG20251024135807.jpg', caption: 'Esa sonrisa que ilumina mis d\u00edas' },
+  { src: '/gallery/IMG20251114191030.jpg', caption: 'Juntos es mi lugar favorito' },
+  { src: '/gallery/IMG20251206234006.jpg', caption: 'Para ti, siempre' },
+  { src: '/gallery/IMG20260517153510.jpg', caption: 'Te amo, Milena' },
 ];
 
 export function GalleryModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [idx, setIdx] = useState(0);
-  const [direction, setDirection] = useState(0);
 
   const goNext = useCallback(() => {
-    setDirection(1);
     setIdx((i) => (i + 1) % GALLERY_IMAGES.length);
   }, []);
 
   const goPrev = useCallback(() => {
-    setDirection(-1);
     setIdx((i) => (i - 1 + GALLERY_IMAGES.length) % GALLERY_IMAGES.length);
   }, []);
 
@@ -51,9 +45,9 @@ export function GalleryModal({ open, onClose }: { open: boolean; onClose: () => 
   const img = GALLERY_IMAGES[idx];
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4"
       onClick={onClose} style={{ animation: 'fadeIn 0.4s ease' }}>
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-md" />
+      <div className="absolute inset-0 bg-black/85 backdrop-blur-lg" />
 
       <div className="relative max-w-2xl w-full" onClick={(e) => e.stopPropagation()}
         style={{ animation: 'gallerySlideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1)' }}>
@@ -107,7 +101,7 @@ export function GalleryModal({ open, onClose }: { open: boolean; onClose: () => 
         {/* Dots indicator */}
         <div className="flex justify-center gap-2 mt-4">
           {GALLERY_IMAGES.map((_, i) => (
-            <button key={i} onClick={(e) => { e.stopPropagation(); setDirection(i > idx ? 1 : -1); setIdx(i); }}
+            <button key={i} onClick={(e) => { e.stopPropagation(); setIdx(i); }}
               className="w-2 h-2 rounded-full transition-all duration-300"
               style={{
                 background: i === idx ? 'rgba(255,80,120,0.9)' : 'rgba(255,255,255,0.2)',

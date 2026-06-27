@@ -252,7 +252,7 @@ function PadlockSVG({
 export function LoveLock() {
   const [open, setOpen] = useState(false);
   const [name1, setName1] = useState('');
-  const [name2] = useState('Milena');
+  const name2 = 'Milena';
   const [isLocked, setIsLocked] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [showHeart, setShowHeart] = useState(false);

@@ -374,7 +374,7 @@ export function LoveMemory() {
      Win Screen
      ═══════════════════════════════════════════ */
   if (open && won) {
-    const isNewRecord = bestScore > 0 && moves <= bestScore;
+    const isNewRecord = bestScore === 0 || moves < bestScore;
 
     return (
       <div

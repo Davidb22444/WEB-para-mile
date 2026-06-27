@@ -10,6 +10,13 @@ interface Settings {
   cursorGlow: boolean;
 }
 
+const SLIDERS: { key: keyof Settings; label: string; emoji: string }[] = [
+  { key: 'particleDensity', label: 'Part\u00edculas', emoji: '\u2728' },
+  { key: 'trailIntensity', label: 'Estela', emoji: '\u2728' },
+  { key: 'shootingStarFreq', label: 'Estrellas fugaces', emoji: '\u2b50' },
+  { key: 'auroraIntensity', label: 'Aurora', emoji: '\ud83c\udf1f' },
+];
+
 const DEFAULT_SETTINGS: Settings = {
   particleDensity: 50,
   trailIntensity: 50,
@@ -61,17 +68,10 @@ export function SettingsPanel({ settings, onChange, open, onClose }: {
 
   if (!open) return null;
 
-  const sliders: { key: keyof Settings; label: string; emoji: string }[] = [
-    { key: 'particleDensity', label: 'Part\u00edculas', emoji: '\u2728' },
-    { key: 'trailIntensity', label: 'Estela', emoji: '\u2728' },
-    { key: 'shootingStarFreq', label: 'Estrellas fugaces', emoji: '\u2b50' },
-    { key: 'auroraIntensity', label: 'Aurora', emoji: '\ud83c\udf1f' },
-  ];
-
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4"
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4"
       onClick={onClose} style={{ animation: 'fadeIn 0.3s ease' }}>
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-black/80 backdrop-blur-md" />
 
       <div className="relative max-w-xs w-full rounded-2xl p-6"
         onClick={(e) => e.stopPropagation()}
@@ -95,7 +95,7 @@ export function SettingsPanel({ settings, onChange, open, onClose }: {
 
         {/* Sliders */}
         <div className="space-y-4">
-          {sliders.map(({ key, label, emoji }) => (
+          {SLIDERS.map(({ key, label, emoji }) => (
             <div key={key}>
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-rose-300/40 text-[10px] tracking-widest uppercase love-font">

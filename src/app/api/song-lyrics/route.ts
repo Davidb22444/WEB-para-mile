@@ -31,12 +31,9 @@ const FALLBACK_SONGS = [
   },
 ];
 
-let fallbackIndex = 0;
-
 function getRandomFallback() {
-  const song = FALLBACK_SONGS[fallbackIndex % FALLBACK_SONGS.length];
-  fallbackIndex++;
-  return { ...song };
+  const idx = Math.floor(Math.random() * FALLBACK_SONGS.length);
+  return { ...FALLBACK_SONGS[idx] };
 }
 
 export async function POST(req: NextRequest) {

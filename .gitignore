@@ -52,3 +52,11 @@ prompt
 server.log
 # Skills directory
 /skills/
+
+# Tool results & QA screenshots
+tool-results/
+download/
+qa-*.png
+screenshot*.png
+worklog.md
+examples/

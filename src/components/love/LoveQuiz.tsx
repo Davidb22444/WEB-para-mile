@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useRef, useEffect } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 
 const QUIZ_QUESTIONS = [
   { q: '\u00bfCu\u00e1l es el lenguaje del amor de Milena?', options: ['Palabras de afirmaci\u00f3n', 'Tiempo de calidad', 'Toque f\u00edsico', 'Actos de servicio'] },
@@ -21,7 +21,6 @@ export function LoveQuiz() {
   const [answers, setAnswers] = useState<QuizAnswer[]>([]);
   const [score, setScore] = useState(0);
   const [calculating, setCalculating] = useState(false);
-  const resultRef = useRef<HTMLDivElement>(null);
 
   const startQuiz = useCallback(() => {
     setStep(1);
@@ -171,7 +170,7 @@ export function LoveQuiz() {
     return (
       <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" onClick={restartQuiz}>
         <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
-        <div ref={resultRef} className="relative max-w-sm w-full rounded-2xl p-8 text-center"
+        <div className="relative max-w-sm w-full rounded-2xl p-8 text-center"
           onClick={(e) => e.stopPropagation()}
           style={{
             background: 'linear-gradient(160deg, #1e0c14, #2c1222, #1e0c14)',
